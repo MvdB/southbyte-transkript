@@ -45,6 +45,9 @@ NUR_TEXT = ("Audio transcription. Language: as spoken. Wording: verbatim, includ
 # Ab dieser Pause beginnt auch beim selben Sprecher ein neues Segment; die
 # Oberflaeche fasst bis MAX_LUECKE_S wieder zusammen.
 PAUSE_S = float(os.environ.get("PAUSE_S", "1.0"))
+# 1: Text aus den Wortzeiten des einen Durchgangs. 0: nur die Zeitachse; die
+# Oberflaeche laesst jedes Segment einzeln aus seinem Fenster schreiben.
+WORTZEITEN = os.environ.get("WORTZEITEN", "1") == "1"
 
 app = FastAPI(title="southbyte-transkript · Transcribe")
 # Eine Aufnahme zur Zeit, wie bei Weg A: eine Stunde Audio belegt einen guten
@@ -70,28 +73,30 @@ def frage(wav: Path, prompt: str, zeiten: bool) -> dict:
     return r.json()
 
 
-def segmente(woerter: list[dict]) -> list[dict]:
-    """Woerter mit Zeit und Sprecher zu Segmenten, je Sprecher getrennt an Pausen.
+def segmente(zeiten: dict) -> list[dict]:
+    """Zeitachse aus den Sprechersegmenten des Modells, Text aus den Woertern.
 
-    Je Sprecher, nicht in der Reihenfolge der Liste: reden zwei gleichzeitig,
-    wechseln sich ihre Woerter in der zeitlich sortierten Liste ab. So entstehen
-    zwei uebereinanderliegende Segmente mit je zusammenhaengendem Text, wie bei
-    Weg A, statt vieler Bruchstuecke mit verschraenkten Saetzen."""
-    offen: dict[str, dict] = {}
-    aus: list[dict] = []
-    for w in sorted(woerter, key=lambda x: x["start"]):
-        sprecher = f"speaker_{w.get('speaker')}"
-        s = offen.get(sprecher)
-        if s and w["start"] - s["ende"] <= PAUSE_S:
-            s["ende"] = w["end"]
-            s["text"] += " " + w["word"]
-        else:
-            s = offen[sprecher] = {"start": w["start"], "ende": w["end"], "sprecher": sprecher,
-                                   "text": w["word"]}
-            aus.append(s)
+    Die Modellkarte empfiehlt fuer die Sprechertrennung die Segmente
+    (``diarization``), nicht die Wortzeiten. Ein Wort kommt nur in ein Segment,
+    in das es zeitlich faellt UND dessen Sprecher es traegt. Widersprechen sich
+    Wortzeit und Segment (gemessen: bei schnellen Wechseln setzt die Ausrichtung
+    Woerter in den Beitrag des Naechsten), bleibt das Wort draussen; ein Segment
+    ohne passendes Wort bekommt keinen Text, und die Oberflaeche laesst es
+    einzeln aus seinem Zeitfenster schreiben. Lieber eine Anfrage mehr als ein
+    Satz beim falschen Sprecher oder doppelt."""
+    tag_zu_sprecher = {str(k): v for k, v in (zeiten.get("speaker_tag_to_diarization_speaker") or {}).items()}
+    aus = [{"start": round(d["start"], 3), "ende": round(d["end"], 3),
+            "sprecher": f"speaker_{d['speaker']}", "woerter": []}
+           for d in sorted(zeiten.get("diarization") or [], key=lambda d: d["start"])]
+    for w in zeiten.get("words") or []:
+        sprecher = f"speaker_{tag_zu_sprecher.get(str(w.get('speaker')), w.get('speaker'))}"
+        mitte = (w["start"] + w["end"]) / 2
+        treffer = [s for s in aus if s["sprecher"] == sprecher and s["start"] - 0.2 <= mitte <= s["ende"] + 0.2]
+        if treffer:
+            min(treffer, key=lambda s: abs((s["start"] + s["ende"]) / 2 - mitte))["woerter"].append(w)
     for s in aus:
-        s["start"], s["ende"] = round(s["start"], 3), round(s["ende"], 3)
-    return sorted(aus, key=lambda s: s["start"])
+        s["text"] = " ".join(w["word"] for w in sorted(s.pop("woerter"), key=lambda w: w["start"]))
+    return aus
 
 
 @app.get("/health")
@@ -132,10 +137,17 @@ def diarisieren(datei: UploadFile = File(...)) -> dict:
             antwort = frage(wav, MIT_SPRECHERN, zeiten=True)
             rechenzeit = time.time() - t0
     zeiten = antwort.get("ctc_timestamps") or {}
-    if zeiten.get("error") or not zeiten.get("words"):
-        print(f"[zeitstempel] {zeiten.get('error') or 'keine Woerter'}", file=sys.stderr, flush=True)
-        raise HTTPException(502, "Modell lieferte keine Zeitstempel")
-    seg = segmente(zeiten["words"])
+    if not zeiten.get("diarization"):
+        print(f"[zeitstempel] {zeiten.get('error') or 'keine Sprechersegmente'}", file=sys.stderr, flush=True)
+        raise HTTPException(502, "Modell lieferte keine Zeitachse")
+    if zeiten.get("error"):
+        # Die Segmente kommen auch ohne Wortzeiten; dann fragt die Oberflaeche
+        # den Text je Beitrag nach.
+        print(f"[zeitstempel] Woerter: {zeiten['error']}", file=sys.stderr, flush=True)
+    seg = segmente(zeiten)
+    if not WORTZEITEN:
+        for s in seg:
+            s["text"] = ""
     return {"segmente": seg, "dauer_s": round(dauer, 2), "rechenzeit_s": round(rechenzeit, 2),
             "echtzeitfaktor": round(rechenzeit / dauer, 4) if dauer else None,
             "sprecher": sorted({s["sprecher"] for s in seg})}

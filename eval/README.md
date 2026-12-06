@@ -106,32 +106,44 @@ misst das nur Laufzeit und Robustheit, keine Genauigkeit.
 ## Weg A gegen Weg B
 
 Dieselben Skripte gegen Weg B (`compose.transcribe.yaml`, Nemotron-3.5-Transcribe
-allein, NVFP4 über Marlin auf dem DGX Spark). Belege:
+allein, vLLM 0.33.0 mit den Startwerten der Modellkarte: FP4 über
+FlashInfer-CUTLASS, MTP mit 8 Token). Die Zeitachse kommt aus den
+Sprechersegmenten des Modells. Den Text gibt es auf zwei Arten: aus dem einen
+Durchgang, über die Wortzeiten verteilt (Vorgabe), oder je Segment aus seinem
+Zeitfenster (`WORTZEITEN=0`). Belege:
 [`…der_transcribe.json`](ergebnisse/2026-12-06_der_transcribe.json),
 [`…asr_e2e_transcribe.json`](ergebnisse/2026-12-06_asr_e2e_transcribe.json),
-[`…gemischt_transcribe-gemischt.json`](ergebnisse/2026-12-06_asr_e2e_gemischt_transcribe-gemischt.json).
+[`…asr_e2e_transcribe-fenster.json`](ergebnisse/2026-12-06_asr_e2e_transcribe-fenster.json)
+und die beiden `gemischt`-Dateien.
 
-| | Weg A: Diarisierung + Rumble | Weg B: Transcribe |
-|---|---|---|
-| DER streng, 2sprecher_klar / _kurz / _ueberlappung | 4,5 / 15,0 / 4,8 % | 2,1 / 27,3 / 5,3 % |
-| DER streng, 4sprecher_besprechung | **31,4 %**, 3 von 4 Sprechern | 72,3 %, 2 von 4 Sprechern |
-| **DER streng, Mittel** | **13,9 %** | 26,8 % |
-| WER 2sprecher_klar / _kurz | 0,000 / 0,333 | **0,000 / 0,000** |
-| WER 4sprecher_besprechung | **0,036** | 0,364 |
-| WER, Mittel ohne Überlappung | 0,123 | 0,121 |
-| WER, Überlappung | 0,054 | **0,000** |
-| WER, gemischte Szenen | **0,015** | 0,023 |
-| Sprache je Beitrag | erkannt (16 von 16 mit `de,en`) | keine Angabe |
-| 30-min-Hörspiel | Zeitachse nach 5 s, Text nach 92 s | alles zusammen nach 132 s |
+| | Weg A | Weg B, Wortzeiten | Weg B, Fenster |
+|---|---|---|---|
+| DER streng, Mittel | 13,9 % | **13,5 %** | **13,5 %** |
+| DER, Vierer-Besprechung | 31,4 %, 3 von 4 | 30,9 %, 3 von 4 | 30,9 %, 3 von 4 |
+| WER 2sprecher_klar / _kurz | 0,000 / 0,333 | 0,000 / **0,067** | 0,000 / 0,467 |
+| WER 4sprecher_besprechung | 0,036 | 0,109 | **0,018** |
+| WER, Mittel ohne Überlappung | 0,123 | **0,059** | 0,162 |
+| WER, Überlappung | 0,054 | **0,000** | **0,000** |
+| WER, gemischte Szenen | **0,015** | 0,142 | **0,015** |
+| Sprache je Beitrag | erkannt (16 von 16 mit `de,en`) | keine Angabe | keine Angabe |
+| 30-min-Hörspiel | Zeitachse nach 5 s, Text nach 92 s | alles nach 142 s, dazu 25 s für 46 leere Segmente | |
 
-Weg B schreibt Zweiergespräche fehlerfrei, auch die kurzen Einwortbeiträge,
-an denen Rumble ohne Umgebung scheitert. In der Vierer-Besprechung findet er
-aber nur zwei Stimmen, und seine Wortzeiten verrutschen: die Wörter von B
-(laut Wahrheit 4,9 bis 7,6 s) setzt er in den Beitrag von C (ab 8,2 s). Ein
-zweiter Lauf mit gröberer Segmentbildung kam auf 23,2 % DER; die Werte
-streuen also. Weg A bleibt die Vorgabe: bessere Sprechertrennung ab drei
-Stimmen, Zeitachse nach Sekunden statt Minuten, Sprache je Beitrag, Aufnahmen
-bis 4 h statt 1 h, und er passt auf ein kleines GPU-Häppchen.
+Die Sprechertrennung ist gleichauf; das Modell nutzt dafür Nemotron-3-Diarization
+als eigenen Encoder. Beim Text gewinnt der eine Durchgang, solange die
+Wortzeiten stimmen: auch Einwortbeiträge stehen richtig. Bei schnellen
+Wechseln verrutschen sie aber. In der Vierer-Besprechung setzt die Ausrichtung
+die Wörter von B in den Beitrag von C, in einer gemischten Szene landen Sätze
+beim falschen Sprecher oder doppelt; ein früherer Lauf derselben Szene war
+fehlerfrei, die Werte streuen. Der Fenster-Weg hat dieses Problem nicht, verliert
+aber wie Weg A den Zusammenhang bei sehr kurzen Beiträgen.
+
+Weg A bleibt die Vorgabe: Zeitachse nach Sekunden statt Minuten, Sprache je
+Beitrag, kein Text beim falschen Sprecher, Aufnahmen bis 4 h statt 1 h, und er
+passt auf ein kleines GPU-Häppchen.
+
+Auf vLLM 0.34.0 läuft das Modell ebenfalls, dort aber ohne Zeitstempel: das
+Plugin aus NeMo Speech unterstützt bisher bis 0.33.0, und vLLMs eigene
+Implementierung lädt den Zeitstempelkopf nicht.
 
 ## Was die Zahlen nicht sagen
 
