@@ -1,0 +1,96 @@
+# southbyte-transkript: Aufnahme rein, Protokoll raus — wer hat was gesagt.
+#
+#   docker compose up -d             # zieht die signierten Images aus der GHCR
+#   docker compose up -d --build     # oder baut sie selbst
+#   docker compose down
+#
+# Danach <http://127.0.0.1:8030> im Browser. Zwei Container, dieselben Images
+# wie unter Kubernetes (k8s/):
+#
+#   kombi  Nemotron-3-Diarization (wer spricht wann) und Rumble-2-Flash (was
+#          gesagt wurde), braucht eine NVIDIA-GPU
+#   web    die Oberflaeche
+#
+# Die Modelle stecken nicht in den Images, sondern kommen aus dem
+# Modellspeicher (HF_MODELS_DIR), siehe README.
+#
+# Einstellbar ueber die Umgebung oder eine .env-Datei daneben:
+#
+#   WEB_BIND         Adresse der Oberflaeche, Vorgabe 127.0.0.1 (nur dieser
+#                    Rechner); 0.0.0.0 oeffnet sie fuers ganze Netz — dann
+#                    SECURITY.md lesen
+#   WEB_PORT         Wirtsport der Oberflaeche, Vorgabe 8030
+#   HF_MODELS_DIR    Modellspeicher, Vorgabe $HOME/hf_models
+#   MODELLE_GID      Gruppe, die den Modellspeicher lesen darf, falls er nicht
+#                    fuer alle lesbar ist: MODELLE_GID=$(stat -c %g ~/hf_models)
+#   THEME            southbyte (Vorgabe) oder ein eigenes Thema aus THEMEN_PFAD
+#   THEMEN_PFAD      Ordner mit eigenen Themen, Vorgabe ./themen (siehe dort)
+#
+# Alle weiteren Werte mit Vorgaben stehen in der Tabelle im README.
+
+name: southbyte-transkript
+
+# MAX_DAUER_S gilt in der Oberflaeche und im Modellcontainer und muss in beiden
+# gleich sein.
+x-dauer: &dauer
+  MAX_DAUER_S: ${MAX_DAUER_S:-14400}
+
+services:
+  web:
+    build: ./web
+    image: ghcr.io/mvdb/southbyte-transkript-web:${VERSION:-0.1.0}
+    container_name: transkript-web
+    restart: unless-stopped
+    ports:
+      # Nur auf diesem Rechner. Die Oberflaeche hat keine Anmeldung, und Docker
+      # oeffnet veroeffentlichte Ports an ufw und anderen Host-Firewalls vorbei.
+      - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8030}:8030"
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    volumes:
+      # Die Aufnahme muss die Diarisierung ueberleben, weil die Transkription
+      # sie Beitrag fuer Beitrag noch braucht. Ein benanntes Volume, damit
+      # nichts davon im Repository landet.
+      - aufnahmen:/ablage
+      # Eigene Themen bringt der Betrieb mit, nur lesend.
+      - ${THEMEN_PFAD:-./themen}:/themen:ro
+    environment:
+      <<: *dauer
+      THEME: ${THEME:-southbyte}
+      DIARISIERUNG_URL: http://kombi:8020
+      ASR_URL: http://kombi:8021
+      MAX_MB: ${MAX_MB:-200}
+      MAX_LUECKE_S: ${MAX_LUECKE_S:-2.0}
+      AUFBEWAHRUNG_H: ${AUFBEWAHRUNG_H:-6}
+      ABLAGE_MAX_MB: ${ABLAGE_MAX_MB:-2000}
+      GLEICHZEITIG: ${GLEICHZEITIG:-3}
+      GLEICHZEITIG_TEXT: ${GLEICHZEITIG_TEXT:-4}
+      AUTO_MIN_S: ${AUTO_MIN_S:-2.0}
+      SPRACHE_VORGABE: ${SPRACHE_VORGABE:-de}
+      SPRACHEN_ERLAUBT: ${SPRACHEN_ERLAUBT:-}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import httpx,sys; sys.exit(0 if httpx.get('http://127.0.0.1:8030/api/thema').status_code==200 else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+
+  kombi:
+    build: ./kombi
+    image: ghcr.io/mvdb/southbyte-transkript-kombi:${VERSION:-0.1.0}
+    container_name: transkript-kombi
+    restart: unless-stopped
+    gpus: all
+    # NeMo braucht Shared Memory; dieselbe Groesse wie unter Kubernetes.
+    shm_size: 2gb
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Das Image laeuft als UID 10001, nicht als root.
+    group_add:
+      - "${MODELLE_GID:-10001}"
+    volumes:
+      - ${HF_MODELS_DIR:-${HOME}/hf_models}:/modelle:ro
+    environment:
+      <<: *dauer
+
+volumes:
+  aufnahmen:

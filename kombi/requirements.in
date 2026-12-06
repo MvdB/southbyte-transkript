@@ -1,0 +1,20 @@
+# Alle Pakete des Kombi-Images. requirements.txt nagelt sie samt
+# Abhaengigkeiten mit Pruefsumme fest, fuer amd64 und arm64 zugleich:
+#
+#   uv pip compile --universal --python-version 3.13 --generate-hashes \
+#     --exclude-newer <stichtag> requirements.in -o requirements.txt
+#
+# Der Stichtag laesst alles weg, was danach erschienen ist; so ergibt derselbe
+# Befehl dieselbe Datei. Zum Aktualisieren hochsetzen, das Image bauen und die
+# Messungen aus eval/ wiederholen.
+torch==2.15.0
+# Diarisierung. NeMo aus dem Hauptzweig, weil das Release 3.0.0
+# Nemotron-3-Diarization nicht laedt; als Archiv eines festen Commits, damit es
+# eine Pruefsumme bekommt.
+nemo_toolkit[asr] @ https://github.com/NVIDIA-NeMo/Speech/archive/cf724ac337d1ebc7d0dda1e23fb80916f52927a5.tar.gz
+# Rumble-2-Flash braucht mindestens 5.21.
+transformers==5.26.0
+fastapi
+uvicorn[standard]
+python-multipart
+requests

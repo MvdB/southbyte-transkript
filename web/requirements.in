@@ -1,0 +1,10 @@
+# Was die Oberflaeche direkt braucht, festgenagelt; Dependabot hebt an.
+# Daraus entsteht requirements.txt mit allen Abhaengigkeiten und ihren
+# Pruefsummen — installiert wird nur, was dort mit Pruefsumme steht:
+#   docker run --rm -v "$PWD/web:/w" -w /w python:3.15-slim sh -c \
+#     "pip install -q pip-tools==7.7.0 && pip-compile --generate-hashes --strip-extras \
+#      --allow-unsafe -o requirements.txt requirements.in"
+fastapi==0.165.0
+uvicorn[standard]==0.55.0
+python-multipart==0.0.34
+httpx==0.29.0

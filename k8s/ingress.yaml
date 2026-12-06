@@ -1,0 +1,43 @@
+# Zugang aus dem Netz. Die Oberflaeche hat keine Anmeldung: wer sie erreicht,
+# darf sie nutzen. Das passt nur fuer ein vertrauenswuerdiges internes Netz.
+# Ist der Host von weiter her erreichbar, gehoert eine Anmeldung davor (etwa
+# oauth2-proxy ueber auth-url) und eine Grenze je Client — Beispiel unten,
+# auskommentiert. Nie ohne beides ins Internet; siehe SECURITY.md.
+#
+# Anzupassen: host, TLS-Secret und ggf. ingressClassName. Die Annotationen
+# gelten fuer ingress-nginx; ein anderer Controller braucht eigene, aber
+# dieselben drei Werte: Uploads bis 200 MB, lange Antwortzeit fuer die
+# Diarisierung, keine Pufferung des Uploads auf Platte des Controllers.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: transkript
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-body-size: "210m"
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "900"
+    nginx.ingress.kubernetes.io/proxy-send-timeout: "900"
+    nginx.ingress.kubernetes.io/proxy-request-buffering: "off"
+    # HSTS setzt ingress-nginx bei TLS von selbst. Kein configuration-snippet:
+    # Snippet-Annotationen sind in neueren Installationen gesperrt.
+    nginx.ingress.kubernetes.io/ssl-redirect: "true"
+    # Anmeldung und Verbindungsgrenze, sobald nicht nur das interne Netz
+    # zugreift. Ein rps-Limit muss die Transkript-Anfragen je Beitrag
+    # durchlassen (mehrere je Sekunde), sonst bleiben Segmente leer.
+    # nginx.ingress.kubernetes.io/auth-url: "https://oauth2.example.invalid/oauth2/auth"
+    # nginx.ingress.kubernetes.io/auth-signin: "https://oauth2.example.invalid/oauth2/start?rd=$escaped_request_uri"
+    # nginx.ingress.kubernetes.io/limit-connections: "10"
+spec:
+  # ingressClassName: nginx
+  tls:
+    - hosts: [transkript.example.invalid]
+      secretName: transkript-tls
+  rules:
+    - host: transkript.example.invalid
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: transkript
+                port: {name: http}

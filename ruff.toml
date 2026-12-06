@@ -1,0 +1,4 @@
+# Nur, was echte Fehler findet. B008 ist bei FastAPI (File(), Form()) Absicht.
+[lint]
+select = ["E9", "F", "B"]
+ignore = ["B008"]

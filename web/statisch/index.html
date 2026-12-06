@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Transkript</title>
+<link rel="stylesheet" href="/statisch/stil.css">
+</head>
+<body>
+<header>
+  <div id="marke"></div>
+  <p id="tagline" class="leise"></p>
+</header>
+
+<main>
+  <section id="ablage" class="karte">
+    <h2>Aufnahme</h2>
+    <label id="feld" for="datei">
+      <input type="file" id="datei" accept="audio/*,.wav,.mp3,.m4a,.flac,.ogg,.webm" hidden>
+      <span id="feldtext">Datei hierher ziehen oder klicken</span>
+    </label>
+    <div class="zeile">
+      <label for="sprache">Sprache</label>
+      <select id="sprache">
+        <option value="auto" selected>Automatisch erkennen</option>
+        <option value="de">Deutsch</option>
+        <option value="en">Englisch</option>
+        <option value="fr">Französisch</option>
+        <option value="es">Spanisch</option>
+      </select>
+      <button id="los" disabled>Auswerten</button>
+    </div>
+    <p id="stand" class="leise"></p>
+  </section>
+
+  <section id="ergebnis" hidden>
+    <div class="karte">
+      <h2>Wer spricht wann</h2>
+      <p id="kennzahlen" class="leise"></p>
+      <audio id="ton" controls preload="metadata"></audio>
+      <div id="spur" class="spur"></div>
+      <div id="legende" class="legende"></div>
+      <p class="leise hinweis">Namen eintragen, sie erscheinen im Protokoll und in jedem Export. Sie bleiben nur in diesem Browserfenster.</p>
+    </div>
+
+    <div class="karte">
+      <div class="kopfzeile">
+        <h2>Protokoll</h2>
+        <div id="export" class="export" hidden>
+          <span class="leise">Herunterladen</span>
+          <button data-form="txt">TXT</button>
+          <button data-form="md">Markdown</button>
+          <button data-form="srt">SRT</button>
+          <button data-form="json">JSON</button>
+        </div>
+      </div>
+      <p id="fortschritt" class="leise"></p>
+      <table id="protokoll"><tbody></tbody></table>
+    </div>
+  </section>
+</main>
+
+<footer id="fuss" class="leise"></footer>
+<script src="/statisch/anbindung_server.js"></script>
+<script src="/statisch/app.js"></script>
+</body>
+</html>

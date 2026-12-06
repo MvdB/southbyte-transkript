@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+.env
+# Aufnahmen und Zwischenstaende gehoeren nie ins Repository.
+ablage/
+*.wav
+*.mp3
+*.m4a
+*.flac
+*.ogg
+*.webm
+
+# Eigene Themen (Name, Logo) gehoeren dem Betrieb, nicht dem Repository.
+themen/*
+!themen/README.md
+
+# Hygiene
+*.log
+*.bak
+.env.*
+!.env.example
+.venv/

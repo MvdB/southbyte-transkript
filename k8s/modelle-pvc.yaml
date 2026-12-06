@@ -1,0 +1,16 @@
+# Modellspeicher: die beiden Modelle (zusammen rund 2 GB) liegen NICHT im
+# Image, sondern hier — wie im compose-Betrieb unter $HOME/hf_models.
+# Erwartete Ordner, wie sie hf download --local-dir anlegt (siehe README):
+#   /modelle/nvidia--Nemotron-3-Diarization/Nemotron-3-Diarization.nemo
+#   /modelle/Reson8--Rumble-2-Flash/
+# Befuellen siehe k8s/README.md. Gibt es im Cluster schon ein Volume mit dem
+# Modellspeicher (NFS o. ae.), stattdessen dieses im Deployment eintragen.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: transkript-modelle
+spec:
+  accessModes: ["ReadWriteOnce"]
+  resources:
+    requests:
+      storage: 5Gi

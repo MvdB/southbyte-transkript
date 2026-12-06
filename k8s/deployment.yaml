@@ -1,0 +1,156 @@
+# Ein Pod, zwei Container:
+#   modelle  Diarisierung + Rumble (Kombi-Image), bekommt das MIG-Haeppchen
+#   web      Oberflaeche, ohne GPU; spricht die Modelle ueber localhost an
+# Recreate statt RollingUpdate: beim Rollout wuerde sonst kurz ein zweiter Pod
+# ein zweites Haeppchen verlangen.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: transkript
+spec:
+  replicas: 1
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app.kubernetes.io/component: transkript
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/component: transkript
+    spec:
+      automountServiceAccountToken: false
+      # Beide Images laufen als UID 10001. fsGroup macht den Modell-PVC fuer sie
+      # lesbar, auch wenn er als root befuellt wurde.
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      # Nur fuer eine private Registry noetig, etwa einen eigenen Spiegel.
+      # Fehlt das Secret, versucht der Knoten es ohne.
+      imagePullSecrets:
+        - name: transkript-registry
+      containers:
+        - name: modelle
+          image: southbyte-transkript-kombi
+          env:
+            # Laengste Aufnahme (4 h); dieselbe Zahl wie beim Container web.
+            - {name: MAX_DAUER_S, value: "14400"}
+          # Gemessen 06.12.2026 (GPU-Speicher): Rumble bis 3,2 GB, Diarisierung
+          # 2,4 GB bei 44 min und 5,1 GB bei 2 h Audio, dazu ~1 GB CUDA-Grundlast.
+          # Fuer 4 h am Stueck rund 14 GB GPU-Speicher einplanen.
+          resources:
+            requests:
+              cpu: "2"
+              memory: 6Gi
+              ephemeral-storage: 1Gi
+            limits:
+              # Ganze GPU oder MIG-Strategie "single"; bei "mixed" heisst die
+              # Ressource nvidia.com/mig-<profil> (Patch in kustomization.yaml).
+              nvidia.com/gpu: 1
+              memory: 12Gi
+              # /tmp (4Gi) und die Caches unter $HOME (1Gi), dazu Protokolle.
+              ephemeral-storage: 6Gi
+          ports:
+            - {name: diarisierung, containerPort: 8020}
+            - {name: asr, containerPort: 8021}
+          # Bereit, wenn BEIDE Dienste antworten und ihr Modell im Speicher finden.
+          readinessProbe:
+            exec:
+              command:
+                - python3
+                - -c
+                - |
+                  import json, sys, urllib.request
+                  for p in (8020, 8021):
+                      h = json.load(urllib.request.urlopen(f"http://127.0.0.1:{p}/health", timeout=3))
+                      if not h.get("modell_vorhanden"):
+                          sys.exit(1)
+            initialDelaySeconds: 20
+            periodSeconds: 15
+            timeoutSeconds: 10
+          livenessProbe:
+            tcpSocket: {port: 8020}
+            initialDelaySeconds: 60
+            periodSeconds: 30
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: modelle, mountPath: /modelle, readOnly: true}
+            # NeMo nutzt Shared Memory; compose setzt dafuer shm_size.
+            - {name: shm, mountPath: /dev/shm}
+            # Caches von torch, Triton und NeMo; das Dateisystem des Images
+            # ist sonst nur lesbar. Muss ausfuehrbar sein (kein noexec): Triton
+            # laedt von hier die Kernel, die es zur Laufzeit uebersetzt.
+            - {name: home-modelle, mountPath: /home/transkript}
+            # Arbeitsordner fuer Upload und WAV (bis 4 h Audio rund 460 MB je
+            # Aufnahme), begrenzt statt auf der Platte des Knotens.
+            - {name: tmp-modelle, mountPath: /tmp}
+        - name: web
+          image: southbyte-transkript-web
+          env:
+            - {name: THEME, value: southbyte}
+            - {name: DIARISIERUNG_URL, value: "http://127.0.0.1:8020"}
+            - {name: ASR_URL, value: "http://127.0.0.1:8021"}
+            - {name: MAX_MB, value: "200"}
+            - {name: MAX_LUECKE_S, value: "2.0"}
+            - {name: AUFBEWAHRUNG_H, value: "6"}
+            - {name: AUTO_MIN_S, value: "2.0"}
+            - {name: SPRACHE_VORGABE, value: de}
+            # Nur Deutsch und Englisch zulassen; alles andere gilt als Fehlgriff.
+            - {name: SPRACHEN_ERLAUBT, value: "de,en"}
+            # Alle gleichzeitig liegenden Aufnahmen zusammen; bleibt unter dem
+            # emptyDir-Limit (5Gi), sonst raeumt Kubernetes den Pod.
+            # Gezaehlt wird die WAV-Fassung (gut 110 MB je Stunde Audio).
+            - {name: ABLAGE_MAX_MB, value: "2000"}
+            - {name: MAX_DAUER_S, value: "14400"}
+            # Gleichzeitige Diarisierungen und Transkript-Anfragen; darueber
+            # sofort 503, bevor ein Upload gelesen wird.
+            - {name: GLEICHZEITIG, value: "3"}
+            - {name: GLEICHZEITIG_TEXT, value: "4"}
+          resources:
+            requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 1Gi}
+            # /ablage (5Gi) und /tmp (1Gi), dazu Protokolle.
+            limits: {memory: 1Gi, ephemeral-storage: 7Gi}
+          ports:
+            - {name: http, containerPort: 8030}
+          readinessProbe:
+            httpGet: {path: /api/thema, port: http}
+            periodSeconds: 15
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities: {drop: ["ALL"]}
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            # Hochgeladene Aufnahmen nur im Pod: weg beim Neustart, nie auf
+            # einem geteilten Volume. Der Waechter loescht nach AUFBEWAHRUNG_H.
+            - {name: ablage, mountPath: /ablage}
+            # Eigenes Thema (Name, Logo) aus der ConfigMap transkript-themen;
+            # fehlt sie, gilt das eingebaute. Siehe README.
+            - {name: themen, mountPath: /themen, readOnly: true}
+            # Hier legt der multipart-Parser laufende Uploads ab, bis zu
+            # GLEICHZEITIG x MAX_MB.
+            - {name: tmp-web, mountPath: /tmp}
+      volumes:
+        - name: modelle
+          persistentVolumeClaim:
+            claimName: transkript-modelle
+            readOnly: true
+        - name: shm
+          emptyDir: {medium: Memory, sizeLimit: 2Gi}
+        - name: ablage
+          emptyDir: {sizeLimit: 5Gi}
+        - name: tmp-modelle
+          emptyDir: {sizeLimit: 4Gi}
+        - name: home-modelle
+          emptyDir: {sizeLimit: 1Gi}
+        - name: tmp-web
+          emptyDir: {sizeLimit: 1Gi}
+        - name: themen
+          configMap:
+            name: transkript-themen
+            optional: true

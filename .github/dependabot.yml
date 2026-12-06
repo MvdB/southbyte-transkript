@@ -1,0 +1,37 @@
+# Hebt die festgenagelten Actions, die Basis-Images und die Python-Pakete an.
+# Woechentlich; die Actions gesammelt in einem PR.
+#
+# cooldown: Eine neue Version wird erst nach sieben Tagen vorgeschlagen. Ein
+# kompromittiertes oder kaputtes Release faellt meist binnen Stunden oder
+# Tagen auf (Trivy 0.69.4 im Maerz 2026, opentelemetry-api 1.46.0 im Dezember 2026);
+# so kommt es gar nicht erst in einen PR. Sicherheitsupdates warten nicht.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    groups:
+      actions: {patterns: ["*"]}
+  - package-ecosystem: docker
+    directory: /web
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+  # Das Kombi-Image bleibt unter Python 3.14: nemo_toolkit[asr] zieht
+  # nv-one-logger-pytorch-lightning-integration, das in allen Versionen
+  # Requires-Python <3.14 verlangt (Stand 06.12.2026). Seine Python-Pakete
+  # (kombi/requirements.txt) erneuert man von Hand mit uv, siehe README;
+  # Sicherheitsmeldungen dazu kommen trotzdem ueber den Abhaengigkeitsgraphen.
+  - package-ecosystem: docker
+    directory: /kombi
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
+    ignore:
+      - dependency-name: python
+        versions: [">=3.14"]
+  # requirements.in nennt die direkten Pakete, requirements.txt (pip-compile)
+  # alle mit Pruefsumme; Dependabot erneuert beide.
+  - package-ecosystem: pip
+    directories: ["/web"]
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}

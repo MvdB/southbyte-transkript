@@ -1,0 +1,43 @@
+{
+  "name": "southbyte",
+  "anzeigename": "SOUTH.BYTE",
+  "tagline": "AI GOVERNANCE & IT-BERATUNG",
+  "modus": "dunkel",
+  "farben": {
+    "hintergrund": "#060C0A",
+    "flaeche": "#0A1410",
+    "karte": "#0E1A14",
+    "rahmen": "#162A1E",
+    "akzent": "#00E676",
+    "warnung": "#F59E0B",
+    "text": "#D4EDE0",
+    "text_leise": "#5E8A72",
+    "text_schwach": "#2E5040"
+  },
+  "schrift": {
+    "kopf": "ui-monospace, 'Courier New', monospace",
+    "text": "system-ui, -apple-system, 'Segoe UI', sans-serif",
+    "mono": "ui-monospace, 'Courier New', monospace"
+  },
+  "logo": {
+    "art": "text",
+    "teile": [
+      "SOUTH",
+      ".",
+      "BYTE"
+    ],
+    "akzent_index": 1
+  },
+  "sprecherfarben": [
+    "#00E676",
+    "#29B6F6",
+    "#F59E0B",
+    "#EF5350",
+    "#AB47BC",
+    "#26A69A",
+    "#8D6E63",
+    "#78909C"
+  ],
+  "fusszeile": "Built by southbyte · southbyte.de",
+  "raster": true
+}

@@ -1,0 +1,43 @@
+# southbyte-transkript auf Kubernetes: ein Pod, ein GPU-Haeppchen.
+#
+#   kubectl apply -k k8s/
+#
+# Anzupassen: Namespace, Registry (unten), Hostname in ingress.yaml und —
+# bei MIG-Strategie "mixed" — der Ressourcenname im Patch unten.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: transkript
+
+resources:
+  - namespace.yaml
+  - modelle-pvc.yaml
+  - deployment.yaml
+  - service.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+
+labels:
+  - pairs:
+      app.kubernetes.io/name: southbyte-transkript
+    includeSelectors: true
+
+# Woher die Images kommen. Vorgabe ist die GitHub Container Registry, wohin
+# der Workflow .github/workflows/images.yml baut; fuer eine eigene Registry
+# nur newName tauschen (Spiegeln: siehe README).
+images:
+  - name: southbyte-transkript-kombi
+    newName: ghcr.io/mvdb/southbyte-transkript-kombi
+    newTag: "0.1.0"
+  - name: southbyte-transkript-web
+    newName: ghcr.io/mvdb/southbyte-transkript-web
+    newTag: "0.1.0"
+
+# MIG-Strategie "mixed"? Dann heisst die Ressource nach dem Profil,
+# nvidia.com/mig-<profil>; den Namen hier eintragen. Vorgabe ist nvidia.com/gpu.
+# patches:
+#   - target: {kind: Deployment, name: transkript}
+#     patch: |-
+#       - op: replace
+#         path: /spec/template/spec/containers/0/resources/limits
+#         value: {nvidia.com/mig-<profil>: 1, memory: 12Gi, ephemeral-storage: 6Gi}

@@ -1,0 +1,111 @@
+# Messungen
+
+Hier liegt, womit die Zahlen im README belegt sind. Beide Skripte fragen die
+**laufenden Dienste** über HTTP, bewerten also genau das, was das Produkt
+ausliefert, nicht einen Modellaufruf daneben.
+
+Alle Ergebnisse vom 06.12.2026, gemessen mit dem Kombi-Image auf arm64
+(DGX Spark) über compose.
+
+## Diarisierung: `vergleich_der.py`
+
+Misst die Diarisierungsgüte (DER) gegen ein Testset mit RTTM-Wahrheit. Die
+DER-Rechnung kommt aus NeMo (`score_labels_from_rttm_labels`, intern md-eval,
+der NIST-Standard); eine eigene Implementierung würde am Ende sich selbst
+messen. Deshalb läuft das Skript im Kombi-Container, der NeMo mitbringt:
+
+```bash
+docker cp eval/vergleich_der.py transkript-kombi:/tmp/vergleich_der.py
+docker cp <testset-verzeichnis> transkript-kombi:/tmp/daten
+docker exec transkript-kombi python3 /tmp/vergleich_der.py \
+  --manifest /tmp/daten/manifest.jsonl --dienst kombi=http://127.0.0.1:8020 \
+  --ziel /tmp/der.json
+```
+
+Die Pfade im Manifest müssen auf den Container zeigen. Zwei Strengegrade,
+weil die Zahl ohne diese Angabe nicht lesbar ist:
+
+- **streng:** collar 0,00, Überlappung zählt mit. So bewertet NVIDIA selbst.
+- **üblich:** collar 0,25, Überlappung ignoriert. Die in der Literatur
+  verbreitete Nachsicht; dieselbe Vorhersage sieht damit besser aus.
+
+[`ergebnisse/2026-12-06_der_kombi.json`](ergebnisse/2026-12-06_der_kombi.json),
+vier synthetische deutsche Szenen aus `southbyte-tts/testset/diarisierung`:
+
+| Szene | Sprecher gefunden | streng | üblich |
+|---|---|---|---|
+| 2sprecher_klar | 2 von 2 | 4,5 % | 3,4 % |
+| 2sprecher_kurz | 2 von 2 | 15,0 % | 0,0 % |
+| 2sprecher_ueberlappung | 2 von 2 | 4,8 % | 3,5 % |
+| 4sprecher_besprechung | 3 von 4 | 31,4 % | 28,8 % |
+| **Mittel** | | **13,9 %** | 8,9 % |
+
+Rechenzeit 0,04 s für die 20,5 s von `2sprecher_klar`.
+
+## Text: `vergleich_asr.py`
+
+Geht den Weg des Produkts: Aufnahme an `/api/diarisieren`, dann jeder
+Beitrag einzeln an `/api/transkript`, die Texte hintereinander gegen die
+Referenz (WER). Kurze Einwortbeiträge („Ja.", „Gut.") haben dabei keinen
+Kontext und sind die schwerste Stelle. Szenen, Referenztexte und WER-Rechnung
+kommen aus dem Geschwister-Repository
+[southbyte-tts](https://github.com/MvdB/southbyte-tts), damit die Zahlen mit
+den dortigen ASR-Messungen vergleichbar bleiben; es muss neben diesem
+Repository liegen.
+
+```bash
+docker compose up -d
+python3 eval/vergleich_asr.py kombi
+python3 eval/vergleich_asr.py kombi-auto --gemischt --sprache auto
+```
+
+[`ergebnisse/2026-12-06_asr_e2e_kombi.json`](ergebnisse/2026-12-06_asr_e2e_kombi.json),
+Sprache Deutsch fest:
+
+| Szene | WER |
+|---|---|
+| 2sprecher_klar | 0,000 |
+| 2sprecher_kurz | 0,333 |
+| 4sprecher_besprechung | 0,036 |
+| **Mittel ohne Überlappung** | **0,123** |
+| 2sprecher_ueberlappung | 0,054 |
+
+## Gemischte Sprachen: `gemischt/`
+
+Zwei synthetische deutsch-englische Szenen: eine, in der jeder seine Sprache
+spricht, eine, in der dieselbe Person mitten drin ins Englische wechselt,
+beide mit kurzen Beiträgen wie „Okay.", „Yes.", „Sure.". Mit `--gemischt`
+zählt `vergleich_asr.py` zusätzlich, wie viele Beiträge die richtige Sprache
+bekamen (Wahrheit aus der RTTM, je Beitrag nach größter Überschneidung).
+
+| Einstellung | WER | richtige Sprache | Beleg |
+|---|---|---|---|
+| automatisch | 0,015 | 15 von 16 | [`…gemischt_kombi-auto.json`](ergebnisse/2026-12-06_asr_e2e_gemischt_kombi-auto.json) |
+| automatisch, `SPRACHEN_ERLAUBT=de,en` | 0,015 | **16 von 16** | [`…gemischt_kombi-auto-deen.json`](ergebnisse/2026-12-06_asr_e2e_gemischt_kombi-auto-deen.json) |
+
+Die Audiodateien sind nicht eingecheckt, nur Text und RTTM-Wahrheit.
+[`gemischt/baue_gemischt.py`](gemischt/baue_gemischt.py) erzeugt sie mit dem
+Qwen3-TTS-Adapter aus `southbyte-tts` neu. Auch
+`pruefung/sicherheit.py` braucht `sprecher_wechselt.wav` als Testaufnahme mit
+Sprache.
+
+## Echte Aufnahme: Laufzeit
+
+Eine 30-minütige Hörspielfolge, 48 kHz Stereo als MP3, über die Oberfläche
+mit Sprache „automatisch". Die Aufnahme liegt nicht im Repository, die Rechte
+liegen beim Sender; deshalb hier nur Kennzahlen, kein Text. Ohne Referenz
+misst das nur Laufzeit und Robustheit, keine Genauigkeit.
+
+| | |
+|---|---|
+| Zeitachse | 4,7 s Wanduhr, davon 2,5 s Modell; 8 Stimmen, 294 Beiträge (523 vor dem Zusammenfassen) |
+| Text | 92 s für alle Beiträge, 0,31 s je Beitrag; 0 Fehler, 13 Beiträge leer |
+| Sprache | 288 Deutsch, 6 Fehlgriffe (Niederländisch, Dänisch, Ungarisch); mit `SPRACHEN_ERLAUBT=de,en` würden sie verworfen und mit der Sprache des Sprechers neu geschrieben |
+
+## Was die Zahlen nicht sagen
+
+Alle Szenen mit Referenz sind **synthetisch** und kurz: vier deutsche, zwei
+gemischte.
+Das reicht, um Änderungen am Code gegeneinander zu messen (dieselben Werte
+vor und nach einem Umbau heißen: nichts kaputt gemacht), aber nicht für eine
+Aussage über echte Besprechungsaufnahmen.

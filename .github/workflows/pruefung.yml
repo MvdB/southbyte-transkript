@@ -1,0 +1,44 @@
+# Laeuft bei jedem PR und auf main. Ohne GPU: Lint, Manifeste, Workflows und
+# die Sicherheitspruefung der Oberflaeche gegen einen echten Container. Die
+# Pruefungen mit praeparierten Dateien brauchen Diarisierung und ASR und
+# laufen lokal (python3 pruefung/sicherheit.py, siehe README).
+name: Pruefung
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  pruefen:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Werkzeuge
+        run: pip install --no-cache-dir ruff==0.16.3 zizmor==1.16.0 requests==2.32.5
+      - name: Python
+        run: ruff check .
+      - name: Shell
+        run: shellcheck kombi/start.sh
+      - name: Workflows
+        run: zizmor --offline .github/workflows/
+      - name: Kubernetes-Manifeste
+        run: kubectl kustomize k8s > /dev/null
+      - name: Oberflaeche bauen und pruefen
+        run: |
+          set -eu
+          docker build -q -t transkript-web:pruefung web
+          docker run -d --name web-pruefung -p 127.0.0.1:8030:8030 \
+            -e DIARISIERUNG_URL=http://127.0.0.1:1 -e ASR_URL=http://127.0.0.1:1 \
+            transkript-web:pruefung
+          for _ in $(seq 30); do curl -fs http://127.0.0.1:8030/api/thema >/dev/null && break; sleep 1; done
+          python3 pruefung/sicherheit.py --ohne-modelle --container web-pruefung

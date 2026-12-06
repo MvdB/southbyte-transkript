@@ -1,0 +1,11 @@
+# Pod Security Admission: der Namespace laesst nur Pods zu, die das Profil
+# "restricted" erfuellen (ohne root, ohne Capabilities, seccomp, keine
+# Host-Volumes). Der Transkript-Pod erfuellt es.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: transkript
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+    pod-security.kubernetes.io/warn: restricted
+    pod-security.kubernetes.io/audit: restricted

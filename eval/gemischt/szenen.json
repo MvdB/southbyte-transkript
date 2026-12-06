@@ -1,0 +1,86 @@
+{
+ "sprecher_je_sprache": [
+  {
+   "sprecher": "A",
+   "sprache": "de",
+   "text": "Guten Morgen zusammen, wir haben heute Besuch aus dem Londoner Team."
+  },
+  {
+   "sprecher": "B",
+   "sprache": "en",
+   "text": "Good morning everyone, thanks for having me. I will keep it short."
+  },
+  {
+   "sprecher": "A",
+   "sprache": "de",
+   "text": "Sehr gerne. Fangen Sie einfach mit dem aktuellen Stand an."
+  },
+  {
+   "sprecher": "B",
+   "sprache": "en",
+   "text": "The migration is almost done, we only have two systems left."
+  },
+  {
+   "sprecher": "C",
+   "sprache": "de",
+   "text": "Welche beiden Systeme sind das genau?"
+  },
+  {
+   "sprecher": "B",
+   "sprache": "en",
+   "text": "Billing and the old reporting server."
+  },
+  {
+   "sprecher": "C",
+   "sprache": "de",
+   "text": "Okay."
+  },
+  {
+   "sprecher": "B",
+   "sprache": "en",
+   "text": "Yes."
+  },
+  {
+   "sprecher": "A",
+   "sprache": "de",
+   "text": "Dann halten wir fest: Abschluss bis Ende des Monats."
+  }
+ ],
+ "sprecher_wechselt": [
+  {
+   "sprecher": "A",
+   "sprache": "de",
+   "text": "Ich fasse kurz zusammen, was wir letzte Woche beschlossen haben."
+  },
+  {
+   "sprecher": "B",
+   "sprache": "de",
+   "text": "Gut, und danach machen wir die Runde mit den Kollegen aus Dublin."
+  },
+  {
+   "sprecher": "A",
+   "sprache": "en",
+   "text": "For our colleagues from Dublin: the rollout starts next Monday."
+  },
+  {
+   "sprecher": "D",
+   "sprache": "en",
+   "text": "Thank you, that works for us. Do you need anything from our side?"
+  },
+  {
+   "sprecher": "A",
+   "sprache": "en",
+   "text": "Just the test results by Friday, please."
+  },
+  {
+   "sprecher": "D",
+   "sprache": "en",
+   "text": "Sure."
+  },
+  {
+   "sprecher": "B",
+   "sprache": "de",
+   "text": "Danke. Dann machen wir hier Schluss."
+  }
+ ]
+}

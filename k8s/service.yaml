@@ -1,0 +1,12 @@
+# Nur die Oberflaeche nach aussen (im Cluster). Die Modell-Ports 8020/8021
+# bleiben im Pod. Zugang von ausserhalb des Clusters: ingress.yaml — die
+# Oberflaeche kennt keine Anmeldung, was das heisst, steht dort.
+apiVersion: v1
+kind: Service
+metadata:
+  name: transkript
+spec:
+  selector:
+    app.kubernetes.io/component: transkript
+  ports:
+    - {name: http, port: 80, targetPort: http}
