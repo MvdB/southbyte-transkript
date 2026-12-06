@@ -3,7 +3,8 @@
 **Wer hat was gesagt.** Aufnahme hochladen, Sprecher trennen, Protokoll lesen.
 Zwei Container: einer mit den beiden Modellen auf der GPU, einer mit der
 Oberfläche. Läuft mit Docker Compose auf einem Rechner mit NVIDIA-GPU oder
-unter Kubernetes auf einem GPU-Häppchen (MIG).
+unter Kubernetes auf einem GPU-Häppchen (MIG). Wahlweise übernimmt ein
+einziges großes Modell Sprecher und Text (Weg B, siehe unten).
 
 ## Was es kann
 
@@ -73,6 +74,17 @@ Prüfsumme.
   root.
 - **Kubernetes:** [`k8s/`](k8s/README.md), mit Signaturprüfung und
   GPU-Bedarf.
+- **Weg B, ein Modell für alles:** Nemotron-3.5-Transcribe liefert Sprecher und
+  Text in einem Durchgang. Es braucht eine Blackwell-GPU mit rund 45 GB freiem
+  Speicher, nimmt Aufnahmen bis 1 h, und sein Image baut lokal (rund 27 GB).
+  Zweiergespräche schreibt es fehlerfrei, ab drei Stimmen trennt es schlechter
+  als Weg A; der Vergleich steht in [`eval/`](eval/README.md#weg-a-gegen-weg-b).
+
+  ```bash
+  hf download nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4 --revision 66c6adc4020179567074d0399cda2a4eeb2bb347 \
+    --local-dir ~/hf_models/nvidia--NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4
+  docker compose -f compose.yaml -f compose.transcribe.yaml up -d --build
+  ```
 - **Eigenes Erscheinungsbild** (Name, Farben, Logo): [`themen/`](themen/README.md).
 
 Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
@@ -125,6 +137,7 @@ NVIDIA-Pakete von PyPI, unter deren Lizenzen.
 |---|---|
 | [nvidia/Nemotron-3-Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) | openmdw-1.1, auch kommerziell |
 | [Reson8/Rumble-2-Flash](https://huggingface.co/Reson8/Rumble-2-Flash) | apache-2.0 |
+| [nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4) (Weg B) | openmdw-1.1, auch kommerziell |
 
 Zum Weiterentwickeln:
 

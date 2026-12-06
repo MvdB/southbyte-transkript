@@ -72,9 +72,11 @@ def main() -> int:
         td = time.perf_counter() - t0
         beitraege = []
         for s in d["segmente"]:
-            r = requests.post(f"{args.web}/api/transkript", timeout=600,
-                              data={"kennung": d["kennung"], "start": s["start"],
-                                    "ende": s["ende"], "sprache": args.sprache}).json()
+            # Weg B bringt den Text mit der Zeitachse; dann nicht nachfragen.
+            r = {"text": s["text"], "sprache": None} if s.get("text") else requests.post(
+                f"{args.web}/api/transkript", timeout=600,
+                data={"kennung": d["kennung"], "start": s["start"],
+                      "ende": s["ende"], "sprache": args.sprache}).json()
             b = {"sprecher": s.get("sprecher"), "start": s["start"], "ende": s["ende"],
                  "text": r.get("text", ""), "sprache": r.get("sprache"),
                  "sprache_quelle": r.get("sprache_quelle")}

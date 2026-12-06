@@ -77,6 +77,11 @@ signiert. Prüfen: [`k8s/README.md`](k8s/README.md#signatur-prüfen).
   Trivy derzeit vier HIGH-Lücken in fsspec, hydra-core und lightning; deren
   Versionen legt NeMo selbst fest, ein Überschreiben würde die Diarisierung
   riskieren.
+- **Weg B** wird nicht veröffentlicht, sondern lokal gebaut: das vLLM-Image per
+  Digest, dazu 67 Pakete mit Prüfsumme ([`transcribe/requirements.txt`](transcribe/requirements.txt)),
+  NeMo als Archiv eines festen Commits. vLLM hört nur im Container
+  (`127.0.0.1`); von außen kommt man nur über den Adapter, der dieselbe
+  Audioprüfung nutzt wie Weg A.
 - **Abwarten:** Dependabot schlägt neue Versionen erst nach sieben Tagen vor;
   kaputte oder kompromittierte Releases fallen meist vorher auf.
   Sicherheitsupdates warten nicht.

@@ -28,7 +28,7 @@ jobs:
       - name: Python
         run: ruff check .
       - name: Shell
-        run: shellcheck kombi/start.sh
+        run: shellcheck kombi/start.sh transcribe/start.sh
       - name: Workflows
         run: zizmor --offline .github/workflows/
       - name: Kubernetes-Manifeste

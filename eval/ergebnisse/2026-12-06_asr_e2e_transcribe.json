@@ -1,0 +1,234 @@
+{
+ "label": "transcribe",
+ "datum": "2026-12-06",
+ "sprache": "de",
+ "testsatz": "szenen",
+ "wer_mittel_ohne_ueberlappung": 0.1212,
+ "szenen": [
+  {
+   "szene": "2sprecher_klar",
+   "wer": 0.0,
+   "segmente": 2,
+   "sprache_richtig": null,
+   "diarisierung_s": 1.36,
+   "asr_s": 0.0,
+   "ueberlappung": false,
+   "referenz": "Guten Morgen, ich fasse kurz den Stand aus der letzten Woche zusammen. Sehr gerne. Mich interessiert vor allem, ob der Zeitplan noch traegt. Der Zeitplan traegt. Wir sind bei den ersten beiden Punkten sogar frueher fertig geworden als geplant. Das freut mich zu hoeren. Dann koennen wir den dritten Punkt vorziehen.",
+   "beitraege": [
+    {
+     "sprecher": "speaker_0",
+     "start": 0.04,
+     "ende": 4.477,
+     "text": "Guten Morgen, ich fasse kurz den Stand aus der letzten Woche zusammen. Sehr gerne. Mich interessiert",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_0",
+     "start": 9.422,
+     "ende": 16.405,
+     "text": "vor allem, ob der Zeitplan noch trägt. Der Zeitplan trägt. Wir sind bei den ersten beiden Punkten sogar früher fertig geworden als geplant. Das freut mich zu hören. Dann können wir den dritten Punkt vorziehen.",
+     "sprache": null,
+     "sprache_quelle": null
+    }
+   ]
+  },
+  {
+   "szene": "2sprecher_kurz",
+   "wer": 0.0,
+   "segmente": 8,
+   "sprache_richtig": null,
+   "diarisierung_s": 1.03,
+   "asr_s": 0.0,
+   "ueberlappung": false,
+   "referenz": "Passt das so? Ja. Sicher? Ganz sicher. Gut. Dann machen wir das. Einverstanden. Bis morgen.",
+   "beitraege": [
+    {
+     "sprecher": "speaker_0",
+     "start": 0.06,
+     "ende": 0.99,
+     "text": "Passt das so?",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_1",
+     "start": 1.62,
+     "ende": 1.938,
+     "text": "Ja.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_0",
+     "start": 2.83,
+     "ende": 3.237,
+     "text": "Sicher?",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_1",
+     "start": 3.95,
+     "ende": 4.798,
+     "text": "Ganz sicher.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_0",
+     "start": 5.46,
+     "ende": 6.975,
+     "text": "Gut.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_1",
+     "start": 6.74,
+     "ende": 7.8,
+     "text": "Dann machen wir das.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_0",
+     "start": 8.49,
+     "ende": 9.605,
+     "text": "Einverstanden.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_1",
+     "start": 10.163,
+     "ende": 11.08,
+     "text": "Bis morgen.",
+     "sprache": null,
+     "sprache_quelle": null
+    }
+   ]
+  },
+  {
+   "szene": "4sprecher_besprechung",
+   "wer": 0.3636,
+   "segmente": 6,
+   "sprache_richtig": null,
+   "diarisierung_s": 1.73,
+   "asr_s": 0.0,
+   "ueberlappung": false,
+   "referenz": "Ich eroeffne die Runde. Wir haben heute drei Themen auf der Liste. Zum ersten Thema habe ich Zahlen mitgebracht. Bevor wir einsteigen: fehlt uns nicht noch die Rueckmeldung aus dem Betrieb? Die kam gestern Abend. Ich trage sie gleich nach. Dann fange ich an. Bitte. Ich haenge mich an die Zahlen an, sobald sie stehen.",
+   "beitraege": [
+    {
+     "sprecher": "speaker_0",
+     "start": 0.04,
+     "ende": 4.351,
+     "text": "Ich eröffne die Runde. Wir haben heute drei Themen auf der Liste.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_1",
+     "start": 8.2,
+     "ende": 8.975,
+     "text": "Zum ersten",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_0",
+     "start": 8.2,
+     "ende": 13.122,
+     "text": "Bevor wir einsteigen, fehlt uns nicht noch die Drehumeldung aus dem Betrieb?",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_1",
+     "start": 10.04,
+     "ende": 17.588,
+     "text": "Thema habe ich Zahlen mitgebracht. Die kam gestern Abend. Ich trage sie gleich nach. Bitte.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_1",
+     "start": 21.08,
+     "ende": 23.535,
+     "text": "Ich hänge mich an die Zahlen ein, sobald sie stehen.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_0",
+     "start": 22.04,
+     "ende": 23.83,
+     "text": "Dann fang ich an.",
+     "sprache": null,
+     "sprache_quelle": null
+    }
+   ]
+  },
+  {
+   "szene": "2sprecher_ueberlappung",
+   "wer": 0.0,
+   "segmente": 6,
+   "sprache_richtig": null,
+   "diarisierung_s": 1.48,
+   "asr_s": 0.0,
+   "ueberlappung": true,
+   "referenz": "Ich wuerde vorschlagen, dass wir den Punkt heute abschliessen. Da bin ich anderer Meinung. Moment, lass mich kurz ausreden. Entschuldige, bitte. Danke. Also: der Punkt ist inhaltlich fertig. Das sehe ich genauso, nur die Formulierung stoert mich.",
+   "beitraege": [
+    {
+     "sprecher": "speaker_0",
+     "start": 0.04,
+     "ende": 3.8,
+     "text": "Ich würde vorschlagen, dass wir den Punkt heute abschließen.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_1",
+     "start": 3.09,
+     "ende": 4.591,
+     "text": "Da bin ich anderer Meinung.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_0",
+     "start": 5.16,
+     "ende": 7.831,
+     "text": "Moment, lass mich kurz ausreden.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_1",
+     "start": 7.52,
+     "ende": 8.461,
+     "text": "Entschuldige, bitte.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_0",
+     "start": 9.07,
+     "ende": 13.868,
+     "text": "Danke. Also, der Punkt ist inhaltlich fertig.",
+     "sprache": null,
+     "sprache_quelle": null
+    },
+    {
+     "sprecher": "speaker_1",
+     "start": 12.94,
+     "ende": 16.63,
+     "text": "Das sehe ich genauso. Nur die Formulierung stört mich.",
+     "sprache": null,
+     "sprache_quelle": null
+    }
+   ]
+  }
+ ],
+ "wer_ueberlappung": 0.0
+}

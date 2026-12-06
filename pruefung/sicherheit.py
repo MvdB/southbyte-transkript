@@ -296,11 +296,12 @@ def browser_und_container(container: list[str]) -> None:
            not re.search(r"<script>(?!</script>)|<script(?![^>]*src=)[^>]*>|\sstyle=|\son\w+=", html))
 
     print("Modelldienste")
-    # Formatliste, Dauergrenze und Umwandlung stehen einmal in kombi/audio.py.
-    # Ruft ein Dienst ffmpeg an ihr vorbei auf, ist genau dieser angreifbar.
+    # Formatliste, Dauergrenze und Umwandlung stehen einmal in kombi/audio.py,
+    # den beide Wege nutzen. Ruft ein Dienst ffmpeg an ihr vorbei auf, ist genau
+    # dieser angreifbar.
     audio = (WURZEL / "kombi" / "audio.py").read_text(encoding="utf-8")
     pruefe("Audiopruefung kennt eine Dauergrenze", "MAX_DAUER_S" in audio and '"-t"' in audio)
-    vorbei = [d.name for d in (WURZEL / "kombi").glob("*.py")
+    vorbei = [d.name for d in [*(WURZEL / "kombi").glob("*.py"), *(WURZEL / "transcribe").glob("*.py")]
               if d.name != "audio.py"
               and re.search(r"import subprocess|[\"']ff(mpeg|probe)[\"']", d.read_text(encoding="utf-8"))]
     pruefe("kein Dienst ruft ffmpeg an der Audiopruefung vorbei auf", not vorbei, ", ".join(vorbei))
