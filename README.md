@@ -77,8 +77,10 @@ Prüfsumme.
 - **Weg B, ein Modell für alles:** Nemotron-3.5-Transcribe liefert Sprecher und
   Text in einem Durchgang. Es braucht eine Blackwell-GPU mit rund 45 GB freiem
   Speicher, nimmt Aufnahmen bis 1 h, und sein Image baut lokal (rund 27 GB).
-  Zweiergespräche schreibt es fehlerfrei, ab drei Stimmen trennt es schlechter
-  als Weg A; der Vergleich steht in [`eval/`](eval/README.md#weg-a-gegen-weg-b).
+  Sprecher trennt es so gut wie Weg A, den Text schreibt es im Mittel genauer,
+  bei schnellen Wechseln landen aber einzelne Sätze beim falschen Sprecher; die
+  Zeitachse kommt erst am Ende. Vergleich in
+  [`eval/`](eval/README.md#weg-a-gegen-weg-b).
 
   ```bash
   hf download nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4 --revision 66c6adc4020179567074d0399cda2a4eeb2bb347 \

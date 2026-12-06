@@ -8,6 +8,9 @@
 # bis 1 h, das Modell im Modellspeicher (siehe README). Das Image baut lokal.
 #
 #   GPU_ANTEIL   Anteil des GPU-Speichers fuer vLLM, Vorgabe 0.35 (auf 128 GB)
+#   WORTZEITEN   1 (Vorgabe): Text aus dem einen Durchgang, ueber die Wortzeiten
+#                verteilt; 0: Text je Segment aus seinem Zeitfenster (robuster
+#                bei schnellen Wechseln, schwaecher bei Einwortbeitraegen)
 
 services:
   # Weg A bleibt aus: ein Dienst mit Profil startet nur, wenn es gewaehlt ist.
@@ -38,6 +41,7 @@ services:
     environment:
       MAX_DAUER_S: 3600
       GPU_ANTEIL: ${GPU_ANTEIL:-0.35}
+      WORTZEITEN: ${WORTZEITEN:-1}
     healthcheck:
       test: ["CMD", "python3", "-c", "import httpx,sys; sys.exit(0 if httpx.get('http://127.0.0.1:8020/health').json().get('status')=='ok' else 1)"]
       interval: 30s

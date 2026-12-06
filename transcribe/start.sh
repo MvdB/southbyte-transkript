@@ -2,20 +2,22 @@
 # vLLM mit Nemotron-3.5-Transcribe (nur im Container erreichbar) und davor der
 # Adapter fuer die Oberflaeche. Stirbt einer, endet der Container.
 #
-# Die Startwerte folgen der Modellkarte. Es gibt kein Rezept auf
-# recipes.vllm.ai; die Abweichungen fuer den GB10 stammen aus dem GB10-Rezept
-# des Rueckgrats Nemotron-3.5-Lightning: MoE ueber Marlin (keine native
-# FP4-Rechnung), KV-Cache fp8. Der FlashInfer-Mamba-Kernel scheitert mit dem
-# NeMo-Plugin an einem fp32-Gewicht, deshalb der Standardkernel.
+# Die Startwerte sind die der Modellkarte (Abschnitt "Start the Server"); ein
+# Rezept auf recipes.vllm.ai gibt es nicht. Abweichungen: Speicheranteil 0,35
+# statt 0,85 und 8 statt 64 parallele Anfragen, weil sich der GB10 seinen
+# Speicher mit dem Rest der Maschine teilt. vLLM 0.33.0, weil das Plugin aus
+# NeMo Speech diese Fassung unterstuetzt; unter 0.34.0 kommen keine Zeitstempel.
 set -uo pipefail
 vllm serve "${TRANSCRIBE_MODELL:-/modelle/nvidia--NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4}" \
   --host 127.0.0.1 --port 8000 --served-model-name transcribe \
   --dtype bfloat16 --kv-cache-dtype fp8 --gpu-memory-utilization "${GPU_ANTEIL:-0.35}" \
-  --max-model-len 65536 --max-num-seqs 4 --max-num-batched-tokens 16384 \
-  --enable-chunked-prefill --no-enable-prefix-caching --mm-processor-cache-gb 0 \
+  --max-model-len 65536 --max-num-batched-tokens 4096 --max-num-seqs 8 \
+  --enable-chunked-prefill --no-enable-prefix-caching \
+  --use-replayssm --mamba-backend flashinfer --mamba-cache-mode none \
+  --mm-processor-cache-gb 0 --no-async-scheduling \
   --limit-mm-per-prompt '{"audio":{"count":1,"length":57600000}}' \
-  --moe-backend marlin --mamba-cache-mode none --reasoning-parser nemotron_v3 \
-  --trust-request-mm-kwargs \
+  --speculative-config '{"method":"mtp","num_speculative_tokens":8}' \
+  --reasoning-parser nemotron_v3 --trust-request-mm-kwargs \
   --middleware nemo.collections.speechlm2.vllm.salm.ctc_serving.ctc_timestamp_middleware &
 cd /opt/dienste || exit 1
 PORT=8020 python3 dienst.py &

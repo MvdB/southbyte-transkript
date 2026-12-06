@@ -8,20 +8,20 @@
       "sprecher_wahr": 2,
       "transcribe": {
         "sprecher_gefunden": 2,
-        "segmente": 4,
-        "rechenzeit_s": 2.65,
-        "wanduhr_s": 2.83,
+        "segmente": 5,
+        "rechenzeit_s": 7.78,
+        "wanduhr_s": 7.85,
         "streng": {
-          "DER": 0.0213,
-          "FA": 0.0,
-          "MISS": 0.009,
-          "VERWECHSLUNG": 0.0123
-        },
-        "ueblich": {
-          "DER": 0.0,
+          "DER": 0.0454,
           "FA": 0.0,
           "MISS": 0.0,
-          "VERWECHSLUNG": 0.0
+          "VERWECHSLUNG": 0.0454
+        },
+        "ueblich": {
+          "DER": 0.0341,
+          "FA": 0.0,
+          "MISS": 0.0,
+          "VERWECHSLUNG": 0.0341
         }
       }
     },
@@ -31,18 +31,18 @@
       "transcribe": {
         "sprecher_gefunden": 2,
         "segmente": 8,
-        "rechenzeit_s": 0.81,
-        "wanduhr_s": 0.89,
+        "rechenzeit_s": 0.71,
+        "wanduhr_s": 0.8,
         "streng": {
-          "DER": 0.2733,
-          "FA": 0.0087,
-          "MISS": 0.149,
-          "VERWECHSLUNG": 0.1156
+          "DER": 0.1468,
+          "FA": 0.0,
+          "MISS": 0.0,
+          "VERWECHSLUNG": 0.1468
         },
         "ueblich": {
-          "DER": 0.05,
+          "DER": 0.0,
           "FA": 0.0,
-          "MISS": 0.05,
+          "MISS": 0.0,
           "VERWECHSLUNG": 0.0
         }
       }
@@ -51,21 +51,21 @@
       "dauer_s": 23.84,
       "sprecher_wahr": 4,
       "transcribe": {
-        "sprecher_gefunden": 2,
-        "segmente": 7,
-        "rechenzeit_s": 1.55,
-        "wanduhr_s": 1.64,
+        "sprecher_gefunden": 3,
+        "segmente": 9,
+        "rechenzeit_s": 1.25,
+        "wanduhr_s": 1.32,
         "streng": {
-          "DER": 0.7233,
-          "FA": 0.2589,
-          "MISS": 0.243,
-          "VERWECHSLUNG": 0.2214
+          "DER": 0.3088,
+          "FA": 0.2406,
+          "MISS": 0.0005,
+          "VERWECHSLUNG": 0.0677
         },
         "ueblich": {
-          "DER": 0.7112,
-          "FA": 0.273,
-          "MISS": 0.2745,
-          "VERWECHSLUNG": 0.1637
+          "DER": 0.2843,
+          "FA": 0.2366,
+          "MISS": 0.0,
+          "VERWECHSLUNG": 0.0478
         }
       }
     },
@@ -74,20 +74,20 @@
       "sprecher_wahr": 2,
       "transcribe": {
         "sprecher_gefunden": 2,
-        "segmente": 6,
-        "rechenzeit_s": 1.36,
-        "wanduhr_s": 1.44,
+        "segmente": 9,
+        "rechenzeit_s": 1.09,
+        "wanduhr_s": 1.18,
         "streng": {
-          "DER": 0.0529,
+          "DER": 0.0409,
           "FA": 0.0,
-          "MISS": 0.013,
-          "VERWECHSLUNG": 0.0399
+          "MISS": 0.0011,
+          "VERWECHSLUNG": 0.0398
         },
         "ueblich": {
-          "DER": 0.0,
+          "DER": 0.0259,
           "FA": 0.0,
           "MISS": 0.0,
-          "VERWECHSLUNG": 0.0
+          "VERWECHSLUNG": 0.0259
         }
       }
     }

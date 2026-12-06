@@ -3,14 +3,14 @@
  "datum": "2026-12-06",
  "sprache": "auto",
  "testsatz": "gemischt",
- "wer_mittel_ohne_ueberlappung": 0.0234,
+ "wer_mittel_ohne_ueberlappung": 0.142,
  "szenen": [
   {
    "szene": "sprecher_je_sprache",
    "wer": 0.0299,
    "segmente": 9,
    "sprache_richtig": 0,
-   "diarisierung_s": 1.89,
+   "diarisierung_s": 1.44,
    "asr_s": 0.0,
    "ueberlappung": false,
    "referenz": "Guten Morgen zusammen, wir haben heute Besuch aus dem Londoner Team. Good morning everyone, thanks for having me. I will keep it short. Sehr gerne. Fangen Sie einfach mit dem aktuellen Stand an. The migration is almost done, we only have two systems left. Welche beiden Systeme sind das genau? Billing and the old reporting server. Okay. Yes. Dann halten wir fest: Abschluss bis Ende des Monats.",
@@ -18,7 +18,7 @@
     {
      "sprecher": "speaker_0",
      "start": 0.04,
-     "ende": 4.861,
+     "ende": 4.84,
      "text": "Guten Morgen zusammen. Wir haben heute Besuch aus dem Londoner Team.",
      "sprache": null,
      "sprache_quelle": null,
@@ -26,9 +26,9 @@
     },
     {
      "sprecher": "speaker_1",
-     "start": 5.5,
-     "ende": 8.999,
-     "text": "Good morning everyone, thanks for having me. I will keep it short.",
+     "start": 5.51,
+     "ende": 8.97,
+     "text": "Good morning everyone. Thanks for having me. I will keep it short.",
      "sprache": null,
      "sprache_quelle": null,
      "sprache_soll": "en"
@@ -36,7 +36,7 @@
     {
      "sprecher": "speaker_0",
      "start": 9.67,
-     "ende": 13.479,
+     "ende": 13.45,
      "text": "Sehr gerne. Fangen Sie einfach mit dem aktuellen Stand an.",
      "sprache": null,
      "sprache_quelle": null,
@@ -45,7 +45,7 @@
     {
      "sprecher": "speaker_1",
      "start": 14.07,
-     "ende": 19.196,
+     "ende": 19.18,
      "text": "The migration is almost done. We only have two systems left.",
      "sprache": null,
      "sprache_quelle": null,
@@ -53,8 +53,8 @@
     },
     {
      "sprecher": "speaker_0",
-     "start": 19.96,
-     "ende": 22.156,
+     "start": 19.8,
+     "ende": 22.14,
      "text": "Welche beiden Systeme sind das genau?",
      "sprache": null,
      "sprache_quelle": null,
@@ -63,7 +63,7 @@
     {
      "sprecher": "speaker_1",
      "start": 22.79,
-     "ende": 24.919,
+     "ende": 24.89,
      "text": "Building and the old reporting server.",
      "sprache": null,
      "sprache_quelle": null,
@@ -71,8 +71,8 @@
     },
     {
      "sprecher": "speaker_0",
-     "start": 25.56,
-     "ende": 27.08,
+     "start": 25.57,
+     "ende": 26.5,
      "text": "Okay.",
      "sprache": null,
      "sprache_quelle": null,
@@ -81,8 +81,8 @@
     {
      "sprecher": "speaker_1",
      "start": 27.19,
-     "ende": 27.654,
-     "text": "Yet.",
+     "ende": 27.63,
+     "text": "Yeah.",
      "sprache": null,
      "sprache_quelle": null,
      "sprache_soll": "en"
@@ -100,18 +100,18 @@
   },
   {
    "szene": "sprecher_wechselt",
-   "wer": 0.0169,
-   "segmente": 6,
+   "wer": 0.2542,
+   "segmente": 7,
    "sprache_richtig": 0,
-   "diarisierung_s": 1.61,
-   "asr_s": 0.0,
+   "diarisierung_s": 1.43,
+   "asr_s": 1.21,
    "ueberlappung": false,
    "referenz": "Ich fasse kurz zusammen, was wir letzte Woche beschlossen haben. Gut, und danach machen wir die Runde mit den Kollegen aus Dublin. For our colleagues from Dublin: the rollout starts next Monday. Thank you, that works for us. Do you need anything from our side? Just the test results by Friday, please. Sure. Danke. Dann machen wir hier Schluss.",
    "beitraege": [
     {
      "sprecher": "speaker_0",
      "start": 0.04,
-     "ende": 3.894,
+     "ende": 3.87,
      "text": "Ich fasse kurz zusammen, was wir letzte Woche beschlossen haben.",
      "sprache": null,
      "sprache_quelle": null,
@@ -119,9 +119,9 @@
     },
     {
      "sprecher": "speaker_1",
-     "start": 4.52,
-     "ende": 8.882,
-     "text": "Gut. Und danach machen wir die Runde mit den Kollegen aus Dublin.",
+     "start": 4.55,
+     "ende": 8.7,
+     "text": "Und danach machen wir die Runde mit den Kollegen aus Dublin. Thank you. That works",
      "sprache": null,
      "sprache_quelle": null,
      "sprache_soll": "de"
@@ -129,7 +129,7 @@
     {
      "sprecher": "speaker_0",
      "start": 9.39,
-     "ende": 13.669,
+     "ende": 13.51,
      "text": "For our colleagues from Dublin, the rollout starts next Monday.",
      "sprache": null,
      "sprache_quelle": null,
@@ -138,26 +138,35 @@
     {
      "sprecher": "speaker_2",
      "start": 14.17,
-     "ende": 18.046,
-     "text": "Thank you. That works for us. Do you need anything from our side?",
-     "sprache": null,
-     "sprache_quelle": null,
+     "ende": 18.02,
+     "text": "Thank you, that works for us. Do you need anything from our side?",
+     "sprache": "de",
+     "sprache_quelle": "uebernommen",
      "sprache_soll": "en"
     },
     {
      "sprecher": "speaker_0",
      "start": 18.68,
-     "ende": 21.203,
+     "ende": 21.19,
      "text": "Just the test results by Friday, please.",
      "sprache": null,
      "sprache_quelle": null,
      "sprache_soll": "en"
     },
     {
+     "sprecher": "speaker_2",
+     "start": 21.84,
+     "ende": 22.28,
+     "text": "Sure.",
+     "sprache": "de",
+     "sprache_quelle": "uebernommen",
+     "sprache_soll": "en"
+    },
+    {
      "sprecher": "speaker_1",
      "start": 22.99,
      "ende": 24.88,
-     "text": "Danke. Dann machen wir hier Schluss.",
+     "text": "for us. Do you need anything from our side? Sure. Danke. Dann machen wir hier Schluss.",
      "sprache": null,
      "sprache_quelle": null,
      "sprache_soll": "de"
@@ -165,5 +174,5 @@
    ]
   }
  ],
- "sprache_richtig": "0/15"
+ "sprache_richtig": "0/16"
 }
