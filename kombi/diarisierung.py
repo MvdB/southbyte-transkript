@@ -11,16 +11,18 @@ Modellkarte: "answers who spoke when").
 """
 from __future__ import annotations
 
+import hashlib
 import os
 import shutil
 import tempfile
+import sys
 import threading
 import time
 from pathlib import Path
 
 import torch
 import uvicorn
-from fastapi import FastAPI, File, UploadFile
+from fastapi import FastAPI, File, HTTPException, UploadFile
 from fastapi.responses import FileResponse
 from starlette.background import BackgroundTask
 
@@ -28,15 +30,44 @@ from audio import annehmen, nach_wav, wav_dauer
 
 GERAET = os.environ.get("GERAET", "cuda")
 MODELL = os.environ.get("MODELL", "/modelle/nvidia--Nemotron-3-Diarization/Nemotron-3-Diarization.nemo")
+# Pruefsumme der .nemo-Datei. Das Archiv enthaelt mit pickle gespeicherte
+# Gewichte; eine untergeschobene Datei im Modellspeicher koennte beim Laden Code
+# ausfuehren. Vorgabe ist die Datei der Revision, die das README zum
+# Herunterladen nennt. Leer schaltet die Pruefung ab (eigenes Modell).
+MODELL_SHA256 = os.environ.get(
+    "MODELL_SHA256", "867c53f552998f772e5b5e5c082962ae85ee7ca5669c2bc17d7f615133d4e96d")
 
 torch.set_num_threads(int(os.environ.get("THREADS", "8")))
 app = FastAPI(title="southbyte-transkript · Diarisierung")
 _modell = None
+_pruefsumme_ok: bool | None = None
+_pruefen = threading.Lock()
+
+
+def pruefsumme_ok() -> bool:
+    """Einmal je Prozess gerechnet (200 MB, rund 1 s), danach gemerkt."""
+    global _pruefsumme_ok
+    with _pruefen:
+        if _pruefsumme_ok is None and Path(MODELL).exists():
+            if not MODELL_SHA256:
+                _pruefsumme_ok = True
+            else:
+                h = hashlib.sha256()
+                with open(MODELL, "rb") as f:
+                    for block in iter(lambda: f.read(1 << 20), b""):
+                        h.update(block)
+                _pruefsumme_ok = h.hexdigest() == MODELL_SHA256
+                if not _pruefsumme_ok:
+                    print(f"[pruefsumme] {MODELL}: {h.hexdigest()} statt {MODELL_SHA256}",
+                          file=sys.stderr, flush=True)
+        return bool(_pruefsumme_ok)
 
 
 def modell():
     global _modell
     if _modell is None:
+        if not pruefsumme_ok():
+            raise HTTPException(503, "Modelldatei fehlt oder passt nicht zur Pruefsumme")
         from nemo.collections.asr.models import SortformerEncLabelModel
         t0 = time.time()
         m = SortformerEncLabelModel.restore_from(MODELL, map_location=GERAET)
@@ -59,8 +90,9 @@ _rechnen = threading.Lock()
 @app.get("/health")
 def health() -> dict:
     da = Path(MODELL).exists()
-    return {"status": "ok" if da else "Modell fehlt", "modell_vorhanden": da,
-            "geladen": _modell is not None}
+    echt = da and pruefsumme_ok()
+    status = "ok" if echt else ("Pruefsumme falsch" if da else "Modell fehlt")
+    return {"status": status, "modell_vorhanden": echt, "geladen": _modell is not None}
 
 
 @app.post("/normalisieren")

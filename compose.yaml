@@ -47,6 +47,10 @@ services:
       - "${WEB_BIND:-127.0.0.1}:${WEB_PORT:-8030}:8030"
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # Wie unter Kubernetes: das Image nur lesbar, beschreibbar nur /ablage und
+    # /tmp (laufende Uploads, bis zu GLEICHZEITIG x MAX_MB).
+    read_only: true
+    tmpfs: ["/tmp:size=1g,uid=10001,gid=10001"]
     volumes:
       # Die Aufnahme muss die Diarisierung ueberleben, weil die Transkription
       # sie Beitrag fuer Beitrag noch braucht. Ein benanntes Volume, damit
@@ -84,6 +88,14 @@ services:
     shm_size: 2gb
     cap_drop: [ALL]
     security_opt: ["no-new-privileges:true"]
+    # Wie unter Kubernetes: das Image nur lesbar. Beschreibbar sind /tmp
+    # (Upload und WAV, bis 4 h Audio rund 460 MB je Aufnahme) und die Caches
+    # unter $HOME. Beide ausfuehrbar (exec): Triton laedt von dort die Kernel,
+    # die es zur Laufzeit uebersetzt.
+    read_only: true
+    tmpfs:
+      - "/tmp:size=4g,uid=10001,gid=10001,exec"
+      - "/home/transkript:size=1g,uid=10001,gid=10001,exec"
     # Das Image laeuft als UID 10001, nicht als root.
     group_add:
       - "${MODELLE_GID:-10001}"

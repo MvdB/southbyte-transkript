@@ -66,7 +66,10 @@ def tf() -> tuple:
         from transformers import AutoModelForMultimodalLM, AutoProcessor
         t0 = time.time()
         proc = AutoProcessor.from_pretrained(RUMBLE_MODELL)
-        m = AutoModelForMultimodalLM.from_pretrained(RUMBLE_MODELL, dtype=torch.bfloat16)
+        # Nur safetensors, nie pickle; eigener Code aus dem Modellordner
+        # (trust_remote_code) bleibt ohnehin aus.
+        m = AutoModelForMultimodalLM.from_pretrained(RUMBLE_MODELL, dtype=torch.bfloat16,
+                                                     use_safetensors=True)
         m = m.to(GERAET).eval()
         print(f"[laden] {time.time() - t0:.1f}s auf {GERAET}", flush=True)
         _tf = (proc, m)

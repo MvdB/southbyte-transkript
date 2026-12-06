@@ -160,13 +160,14 @@ def mit_modellen(url: str, container: list[str]) -> None:
     for name, inhalt in boese.items():
         r = hochladen(url, inhalt, "aufnahme.m3u8")
         pruefe(f"{name} abgewiesen", r.status_code in (400, 415), f"HTTP {r.status_code}")
-    # Eine WAV mit unbekanntem Codec besteht die Formatpruefung und scheitert
-    # erst in ffmpeg. Die Antwort darf weder Befehlszeile noch Temp-Pfad zeigen.
+    # Eine WAV mit unbekanntem Codec: abgewiesen von der Codec-Liste oder
+    # spaetestens von ffmpeg. Die Antwort darf weder Befehlszeile noch
+    # Temp-Pfad zeigen.
     daten, fmt = b"\x01\x02" * 8000, struct.pack("<HHIIHH", 0x1234, 1, 16000, 32000, 2, 16)
     kaputt = (b"RIFF" + struct.pack("<I", 20 + len(fmt) + len(daten)) + b"WAVEfmt "
               + struct.pack("<I", len(fmt)) + fmt + b"data" + struct.pack("<I", len(daten)) + daten)
     r = hochladen(url, kaputt)
-    pruefe("WAV mit unbekanntem Codec abgewiesen (400)", r.status_code == 400, f"HTTP {r.status_code}")
+    pruefe("WAV mit unbekanntem Codec abgewiesen", r.status_code in (400, 415), f"HTTP {r.status_code}")
     pruefe("Fehlertext ohne Pfade und Befehlszeilen",
            not re.search(r"/tmp|ffmpeg|Traceback|http://", r.text), f"HTTP {r.status_code} {r.text[:120]}")
 
@@ -207,6 +208,11 @@ def mit_modellen(url: str, container: list[str]) -> None:
         r = requests.post(f"{url}/api/transkript", data={"kennung": k1, "start": 0, "ende": 1}, timeout=30)
         pruefe("nach dem Loeschen ist die Aufnahme weg (404)", r.status_code == 404, f"HTTP {r.status_code}")
 
+    print("Codec-Liste")
+    for name, inhalt in fremde_codecs(container).items():
+        r = hochladen(url, inhalt, "aufnahme.mkv")
+        pruefe(f"{name} abgewiesen (415)", r.status_code == 415, f"HTTP {r.status_code} {r.text[:80]}")
+
     print("Audio-Bombe (Stille packt sich auf fast nichts)")
     for name, bombe in bomben(container).items():
         t0 = time.time()
@@ -232,16 +238,35 @@ def mit_modellen(url: str, container: list[str]) -> None:
                aus.returncode == 0 and aus.stdout.strip() == "0", aus.stdout.strip() or aus.stderr.strip())
 
 
+def ffmpeg_vorne(container: list[str]) -> list[str] | None:
+    """ffmpeg vom Rechner oder aus einem der Container."""
+    if shutil.which("ffmpeg"):
+        return ["ffmpeg"]
+    return next((["docker", "exec", c, "ffmpeg"] for c in container
+                 if subprocess.run(["docker", "exec", c, "which", "ffmpeg"],
+                                   capture_output=True).returncode == 0), None)
+
+
+def fremde_codecs(container: list[str]) -> dict[str, bytes]:
+    """Gueltige Dateien in erlaubten Containern, aber mit Codecs ausserhalb der Liste."""
+    vorne = ffmpeg_vorne(container)
+    if vorne is None:
+        print("  (kein ffmpeg auf dem Rechner und keiner im Container: uebersprungen)")
+        return {}
+    quelle = ["-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=440:duration=2"]
+    return {f"Matroska mit {codec}": subprocess.run(
+                [*vorne, *quelle, "-c:a", codec, "-f", "matroska", "pipe:1"],
+                capture_output=True, check=True).stdout
+            for codec in ("wavpack", "tta")}
+
+
 def bomben(container: list[str]) -> dict[str, bytes]:
     """10 h Stille als FLAC, einmal mit Dauerangabe und einmal ohne.
 
     In die Datei geschrieben traegt FLAC die Dauer im Kopf, die ffprobe vorab
     sieht. In eine Pipe geschrieben fehlt sie; dann muss die harte Grenze beim
-    Umwandeln greifen. ffmpeg vom Rechner oder aus einem der Container."""
-    vorne = ["ffmpeg"] if shutil.which("ffmpeg") else next(
-        (["docker", "exec", c, "ffmpeg"] for c in container
-         if subprocess.run(["docker", "exec", c, "which", "ffmpeg"], capture_output=True).returncode == 0),
-        None)
+    Umwandeln greifen."""
+    vorne = ffmpeg_vorne(container)
     if vorne is None:
         print("  (kein ffmpeg auf dem Rechner und keiner im Container: Bombe uebersprungen)")
         return {}

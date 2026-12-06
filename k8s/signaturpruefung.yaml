@@ -1,0 +1,46 @@
+# Optional: Zulassungspruefung mit Kyverno (ab v1.20, https://kyverno.io). Im
+# Namespace laufen dann nur Images, die genau der Release-Workflow dieses
+# Repositorys signiert hat; den Tag schreibt Kyverno dabei auf den signierten
+# Digest fest.
+#
+# Nicht in kustomization.yaml eingetragen, weil die Regel Kyverno im Cluster
+# voraussetzt:
+#   kubectl apply -f k8s/signaturpruefung.yaml
+#
+# Wer die Images in eine eigene Registry spiegelt (cosign copy, siehe README),
+# passt matchImageReferences an. Die Signatur bleibt dieselbe.
+apiVersion: policies.kyverno.io/v1
+kind: NamespacedImageValidatingPolicy
+metadata:
+  name: transkript-signatur
+  namespace: transkript
+spec:
+  validationActions: [Deny]
+  failurePolicy: Fail
+  webhookConfiguration:
+    timeoutSeconds: 30
+  matchConstraints:
+    resourceRules:
+      - apiGroups: [""]
+        apiVersions: [v1]
+        resources: [pods]
+        operations: [CREATE, UPDATE]
+  matchImageReferences:
+    - glob: "ghcr.io/mvdb/southbyte-transkript-*"
+  validationConfigurations:
+    mutateDigest: true
+    verifyDigest: true
+    required: true
+  attestors:
+    - name: workflow
+      cosign:
+        keyless:
+          identities:
+            - issuer: https://token.actions.githubusercontent.com
+              subjectRegExp: '^https://github\.com/MvdB/southbyte-transkript/\.github/workflows/images\.yml@refs/tags/v'
+        ctlog:
+          url: https://rekor.sigstore.dev
+  validations:
+    - expression: >-
+        images.containers.map(image, verifyImageSignatures(image, [attestors.workflow])).all(e, e > 0)
+      message: Image nicht vom Release-Workflow von southbyte-transkript signiert

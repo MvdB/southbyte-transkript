@@ -32,6 +32,11 @@ RUN awk '/^setuptools==/ {p = 1} p && /^ *#/ {exit} p' /tmp/requirements.txt > /
  && pip install --no-cache-dir --require-hashes --no-deps -r /tmp/bau.txt \
  && pip install --no-cache-dir --require-hashes --no-build-isolation -r /tmp/requirements.txt \
  && rm -rf /tmp/bau.txt /tmp/requirements.txt /root/.cache
+# pip danach wieder hinaus, samt dem Rad in ensurepip: zur Laufzeit braucht es
+# niemand, und die Bibliotheken in pips eigenem Buendel (msgpack, urllib3,
+# setuptools) waren beim Probelauf v0.1.0-rc1 fuenf der neun Trivy-Funde.
+RUN pip uninstall -y -q pip \
+ && rm -rf "$(python3 -c 'import ensurepip, pathlib; print(pathlib.Path(ensurepip.__file__).parent)')"
 RUN python3 -c "import torch; assert torch.version.cuda, 'torch ohne CUDA'; print('torch', torch.__version__, 'cuda', torch.version.cuda, torch.cuda.get_arch_list())" \
  && python3 -c "from nemo.collections.asr.models import SortformerEncLabelModel; print('diarisierung ok')" \
  && python3 -c "from transformers import AutoModelForMultimodalLM; import transformers; print('rumble ok', transformers.__version__)"

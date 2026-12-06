@@ -30,7 +30,8 @@ Geschützt werden die einzelne Aufnahme und die Verfügbarkeit:
   sie an den Browser weiter, gespeichert werden sie nicht. Sprechernamen und
   das fertige Protokoll entstehen im Browser und erreichen den Server nie.
 - **Präparierte Dateien:** Vor ffmpeg prüft der Dienst gegen eine feste
-  Formatliste, und ffmpeg liest nur lokale Dateien. Die Dauer ist begrenzt
+  Liste von Formaten und Audio-Codecs; ffmpeg darf nur deren Decoder öffnen,
+  dekodiert keine Videospur und liest nur lokale Dateien. Die Dauer ist begrenzt
   (`MAX_DAUER_S`, Vorgabe 4 h), vorab und noch einmal hart beim Umwandeln,
   denn Stille packt sich auf fast nichts zusammen (10 h in 6,8 MB).
   Dateinamen vom Client werden nie verwendet.
@@ -45,10 +46,15 @@ Geschützt werden die einzelne Aufnahme und die Verfügbarkeit:
 - **Auskunft nach außen:** Fehlermeldungen bleiben allgemein, ffmpeg-Ausgaben
   und interne Adressen stehen nur im Containerprotokoll. `/health` nennt nur
   den Zustand.
+- **Modelldateien:** Die Diarisierung lädt ihre `.nemo`-Datei, die mit
+  pickle gespeicherte Gewichte enthält, nur mit passender Prüfsumme
+  (`MODELL_SHA256`); Rumble lädt nur safetensors. Die getesteten Revisionen
+  stehen im README.
 - **Browser und Betrieb:** Content-Security-Policy und Sicherheitsheader,
-  Container ohne root und ohne Capabilities, unter Kubernetes mit nur
-  lesbarem Dateisystem, Pod-Security-Profil `restricted` und einer
-  NetworkPolicy ohne ausgehenden Verkehr.
+  Container ohne root, ohne Capabilities und mit nur lesbarem Dateisystem,
+  unter Kubernetes zusätzlich Pod-Security-Profil `restricted` und eine
+  NetworkPolicy ohne ausgehenden Verkehr. Eine optionale Kyverno-Regel lässt
+  im Cluster nur signierte Images zu ([`k8s/signaturpruefung.yaml`](k8s/signaturpruefung.yaml)).
 
 Ausführlich in [`k8s/README.md`](k8s/README.md#sicherheit-ohne-anmeldung),
 geprüft von [`pruefung/sicherheit.py`](pruefung/sicherheit.py).
@@ -67,7 +73,10 @@ signiert. Prüfen: [`k8s/README.md`](k8s/README.md#signatur-prüfen).
   nicht in der Liste stehen, auch nicht als Bauwerkzeug.
 - **Erst prüfen, dann veröffentlichen:** Trivy scannt jedes Image über seinen
   Digest, bevor es einen Tag oder eine Signatur bekommt. Eine kritische Lücke
-  mit verfügbarem Fix im Web-Image hält den Lauf an.
+  mit verfügbarem Fix im Web-Image hält den Lauf an. Im Kombi-Image meldet
+  Trivy derzeit vier HIGH-Lücken in fsspec, hydra-core und lightning; deren
+  Versionen legt NeMo selbst fest, ein Überschreiben würde die Diarisierung
+  riskieren.
 - **Abwarten:** Dependabot schlägt neue Versionen erst nach sieben Tagen vor;
   kaputte oder kompromittierte Releases fallen meist vorher auf.
   Sicherheitsupdates warten nicht.

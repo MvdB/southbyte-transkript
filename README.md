@@ -52,14 +52,18 @@ Platz für die Modelle. Die Modelle stecken nicht in den Images; `hf` kommt
 mit `pip install huggingface_hub`:
 
 ```bash
-hf download nvidia/Nemotron-3-Diarization --local-dir ~/hf_models/nvidia--Nemotron-3-Diarization
-hf download Reson8/Rumble-2-Flash --local-dir ~/hf_models/Reson8--Rumble-2-Flash
+hf download nvidia/Nemotron-3-Diarization --revision 52a432672732425e4c19765b9fec9b5810e6f4ba \
+  --local-dir ~/hf_models/nvidia--Nemotron-3-Diarization
+hf download Reson8/Rumble-2-Flash --revision 95bd5f9133a2398e5e48a98c089fe48e122bde97 \
+  --local-dir ~/hf_models/Reson8--Rumble-2-Flash
 
 docker compose up -d            # zieht die signierten Images
 ```
 
 Danach <http://127.0.0.1:8030>, beenden mit `docker compose down`. Selbst
-bauen statt ziehen: `docker compose up -d --build`.
+bauen statt ziehen: `docker compose up -d --build`. Die Revisionen sind die
+getesteten; die Diarisierung lädt ihre Modelldatei nur mit passender
+Prüfsumme.
 
 - **Nur dieser Rechner:** Die Oberfläche hört auf `127.0.0.1`. Fürs Netz
   `WEB_BIND=0.0.0.0` setzen, aber nur in einem vertrauenswürdigen Netz, siehe
@@ -78,6 +82,7 @@ Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
 |---|---|---|
 | `WEB_BIND`, `WEB_PORT` | `127.0.0.1`, `8030` | wo die Oberfläche erreichbar ist |
 | `HF_MODELS_DIR` | `$HOME/hf_models` | Modellspeicher |
+| `MODELL_SHA256` | die der getesteten Datei | Prüfsumme der Diarisierungs-`.nemo`; leer schaltet die Prüfung ab |
 | `MODELLE_GID` | `10001` | Gruppe, die den Modellspeicher lesen darf |
 | `THEME`, `THEMEN_PFAD` | `southbyte`, `./themen` | Erscheinungsbild |
 | `MAX_MB` | `200` | größere Uploads werden mit 413 abgewiesen |

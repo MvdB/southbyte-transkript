@@ -13,11 +13,17 @@ Diarisierung, die keine GPU haelt. Geprueft wird zweimal: vorab die Dauer, die
 der Container angibt, und beim Umwandeln hart mit -t, denn die Angabe kann
 fehlen oder luegen. Was ueber die Grenze geht, schreibt ffmpeg gar nicht erst.
 
+Auch im Container gilt eine Liste: mkv oder mp4 duerfen sonst jeden der
+mehreren hundert Decoder von ffmpeg ansprechen. Erlaubt sind die Audio-Codecs,
+in denen Aufnahmen tatsaechlich vorkommen, und ffmpeg darf nur deren Decoder
+oeffnen (codec_whitelist). Videospuren werden gar nicht erst dekodiert.
+
 Fehlertexte nach aussen bleiben allgemein; ffmpeg-Befehlszeilen und
 Temp-Pfade stehen nur im Protokoll des Containers.
 """
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -30,6 +36,15 @@ from fastapi import HTTPException, UploadFile
 FORMATE = {"wav", "mp3", "flac", "ogg", "aac", "w64", "caf", "matroska,webm",
            "mov,mp4,m4a,3gp,3g2,mj2"}
 NUR_DATEIEN = ["-protocol_whitelist", "file"]
+# Codec, wie ffprobe ihn meldet -> Decoder, die ffmpeg dafuer oeffnen darf.
+CODECS = {
+    **{c: [c] for c in ("pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_s32le", "pcm_f32le",
+                        "pcm_f64le", "pcm_u8", "pcm_alaw", "pcm_mulaw", "flac", "alac", "eac3")},
+    "mp3": ["mp3float", "mp3"], "mp2": ["mp2float", "mp2"], "aac": ["aac", "aac_fixed"],
+    "vorbis": ["vorbis", "libvorbis"], "opus": ["opus", "libopus"],
+    "ac3": ["ac3", "ac3_fixed"], "amr_nb": ["amrnb"], "amr_wb": ["amrwb"],
+}
+DECODER = ",".join(sorted({d for liste in CODECS.values() for d in liste}))
 FFMPEG_ZEIT_S = 600
 MAX_DAUER_S = float(os.environ.get("MAX_DAUER_S", "14400"))
 RATE = 16000
@@ -50,25 +65,34 @@ def annehmen(datei: UploadFile, ordner: Path) -> Path:
 
 
 def pruefe_audio(pfad: Path) -> list[str]:
-    """Format und angegebene Dauer pruefen; liefert die Eingangsoptionen fuer ffmpeg."""
+    """Format, Codec und angegebene Dauer pruefen; liefert die Eingangsoptionen
+    fuer ffmpeg."""
     try:
         r = subprocess.run(["ffprobe", "-v", "error", *NUR_DATEIEN, "-show_entries",
-                            "format=format_name,duration", "-of", "default=nw=1", str(pfad)],
+                            "format=format_name,duration:stream=codec_type,codec_name",
+                            "-of", "json", str(pfad)],
                            capture_output=True, text=True, timeout=60)
     except subprocess.TimeoutExpired as e:
         raise HTTPException(415, "Datei nicht lesbar") from e
-    angaben = dict(z.split("=", 1) for z in r.stdout.splitlines() if "=" in z)
-    fmt = angaben.get("format_name", "")
+    try:
+        angaben = json.loads(r.stdout or "{}")
+    except ValueError:
+        angaben = {}
+    fmt = angaben.get("format", {}).get("format_name", "")
     if r.returncode != 0 or fmt not in FORMATE:
         raise HTTPException(415, "Kein unterstuetztes Audioformat "
                                  "(WAV, MP3, M4A, FLAC, OGG, WebM).")
+    ton = [s.get("codec_name") for s in angaben.get("streams", []) if s.get("codec_type") == "audio"]
+    # Umgewandelt wird die erste Tonspur (-map 0:a:0), also zaehlt deren Codec.
+    if not ton or ton[0] not in CODECS:
+        raise HTTPException(415, "Kein unterstuetzter Audio-Codec in der Datei.")
     try:
-        angegeben = float(angaben.get("duration", "nan"))
+        angegeben = float(angaben["format"].get("duration", "nan"))
     except ValueError:
         angegeben = float("nan")  # "N/A": dann greift -t beim Umwandeln
     if angegeben > MAX_DAUER_S:
         raise zu_lang()
-    return [*NUR_DATEIEN, "-f", fmt.split(",")[0]]
+    return [*NUR_DATEIEN, "-codec_whitelist", DECODER, "-f", fmt.split(",")[0]]
 
 
 def nach_wav(quelle: Path, ziel: Path, ab: float | None = None,
@@ -80,6 +104,7 @@ def nach_wav(quelle: Path, ziel: Path, ab: float | None = None,
         befehl += ["-ss", f"{ab:.3f}"]
     hoechstens = MAX_DAUER_S + 1 if laenge is None else min(laenge, MAX_DAUER_S + 1)
     befehl += [*pruefe_audio(quelle), "-i", str(quelle), "-t", f"{hoechstens:.3f}",
+               "-map", "0:a:0", "-vn", "-sn", "-dn",
                "-ac", "1", "-ar", str(RATE), "-c:a", "pcm_s16le", str(ziel)]
     try:
         subprocess.run(befehl, check=True, timeout=FFMPEG_ZEIT_S,

@@ -8,7 +8,11 @@ let SEGMENTE = [];
 // davon geht an den Server, ein neuer Lauf oder ein Neuladen beginnt leer.
 let NAMEN = {};
 const NAME_MAX = 60;
-const anzeige = (sp) => (NAMEN[sp] || "").trim() || sp;
+// Eine Zeile, auch wenn Modell oder Eingabe Umbrueche liefern: sonst koennte ein
+// Text in Markdown eine Ueberschrift oder Liste beginnen und SRT-Bloecke
+// zerreissen.
+const einzeilig = (t) => String(t ?? "").replace(/\s+/g, " ").trim();
+const anzeige = (sp) => einzeilig(NAMEN[sp]) || sp;
 const alleSprecher = () => [...new Set(SEGMENTE.map((s) => s.sprecher))].sort();
 // Alles, was die Anbindung ueber den laufenden Auftrag wissen muss.
 let LAUF = { kennung: null, sprache: "de", datei: null };
@@ -199,7 +203,7 @@ async function transkribieren() {
     $("fortschritt").textContent = `Transkription ${n + 1} von ${offen.length} …`;
     const feld = $("z" + i).querySelector(".text");
     try {
-      s.text = await ANBINDUNG.transkript(LAUF, s, i);
+      s.text = einzeilig(await ANBINDUNG.transkript(LAUF, s, i));
       feld.textContent = s.text || "—";
     } catch (e) {
       fehler++;
