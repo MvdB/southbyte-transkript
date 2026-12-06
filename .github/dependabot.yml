@@ -23,11 +23,16 @@ updates:
   # (kombi/requirements.txt) erneuert man von Hand mit uv, siehe README;
   # Sicherheitsmeldungen dazu kommen trotzdem ueber den Abhaengigkeitsgraphen.
   # Weg B: das vLLM-Image. Ein neues braucht einen NeMo-Stand, dessen Plugin
-  # dazu passt; vor dem Mergen lokal bauen und eval/ wiederholen.
+  # dazu passt; vor dem Mergen lokal bauen und eval/ wiederholen. Ab 0.34
+  # liefert das Plugin keine Zeitstempel (NeMo unterstuetzt bis 0.33.0,
+  # Stand 06.12.2026), deshalb dort gesperrt, bis NeMo nachzieht.
   - package-ecosystem: docker
     directory: /transcribe
     schedule: {interval: weekly}
     cooldown: {default-days: 7}
+    ignore:
+      - dependency-name: vllm/vllm-openai
+        versions: [">=0.34"]
   - package-ecosystem: docker
     directory: /kombi
     schedule: {interval: weekly}
