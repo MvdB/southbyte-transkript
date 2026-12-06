@@ -1,0 +1,53 @@
+# Weg B: Nemotron-3.5-Transcribe allein statt Diarisierung + Rumble.
+#
+#   docker compose -f compose.yaml -f compose.transcribe.yaml up -d --build
+#   docker compose -f compose.yaml -f compose.transcribe.yaml down
+#
+# Ein Modell fuer Sprecher und Text, dieselbe Oberflaeche. Voraussetzungen:
+# eine Blackwell-GPU (FP4-Gewichte) mit rund 45 GB freiem Speicher, Aufnahmen
+# bis 1 h, das Modell im Modellspeicher (siehe README). Das Image baut lokal.
+#
+#   GPU_ANTEIL   Anteil des GPU-Speichers fuer vLLM, Vorgabe 0.35 (auf 128 GB)
+
+services:
+  # Weg A bleibt aus: ein Dienst mit Profil startet nur, wenn es gewaehlt ist.
+  kombi:
+    profiles: ["kombi"]
+
+  transcribe:
+    build:
+      context: .
+      dockerfile: transcribe/Dockerfile
+    image: southbyte-transkript-transcribe:lokal
+    container_name: transkript-transcribe
+    restart: unless-stopped
+    gpus: all
+    shm_size: 8gb
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    # Wie Weg A: das Image nur lesbar. vLLM, Triton und torch.compile legen
+    # Caches unter $HOME ab und laden von dort uebersetzte Kernel (exec).
+    read_only: true
+    tmpfs:
+      - "/tmp:size=4g,uid=10001,gid=10001,exec"
+      - "/home/transkript:size=4g,uid=10001,gid=10001,exec"
+    group_add:
+      - "${MODELLE_GID:-10001}"
+    volumes:
+      - ${HF_MODELS_DIR:-${HOME}/hf_models}:/modelle:ro
+    environment:
+      MAX_DAUER_S: 3600
+      GPU_ANTEIL: ${GPU_ANTEIL:-0.35}
+    healthcheck:
+      test: ["CMD", "python3", "-c", "import httpx,sys; sys.exit(0 if httpx.get('http://127.0.0.1:8020/health').json().get('status')=='ok' else 1)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10m
+
+  web:
+    environment:
+      DIARISIERUNG_URL: http://transcribe:8020
+      ASR_URL: http://transcribe:8020
+      # Das Modell nimmt Aufnahmen bis eine Stunde.
+      MAX_DAUER_S: 3600

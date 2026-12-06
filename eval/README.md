@@ -103,6 +103,36 @@ misst das nur Laufzeit und Robustheit, keine Genauigkeit.
 | Text | 92 s für alle Beiträge, 0,31 s je Beitrag; 0 Fehler, 13 Beiträge leer |
 | Sprache | 288 Deutsch, 6 Fehlgriffe (Niederländisch, Dänisch, Ungarisch); mit `SPRACHEN_ERLAUBT=de,en` würden sie verworfen und mit der Sprache des Sprechers neu geschrieben |
 
+## Weg A gegen Weg B
+
+Dieselben Skripte gegen Weg B (`compose.transcribe.yaml`, Nemotron-3.5-Transcribe
+allein, NVFP4 über Marlin auf dem DGX Spark). Belege:
+[`…der_transcribe.json`](ergebnisse/2026-12-06_der_transcribe.json),
+[`…asr_e2e_transcribe.json`](ergebnisse/2026-12-06_asr_e2e_transcribe.json),
+[`…gemischt_transcribe-gemischt.json`](ergebnisse/2026-12-06_asr_e2e_gemischt_transcribe-gemischt.json).
+
+| | Weg A: Diarisierung + Rumble | Weg B: Transcribe |
+|---|---|---|
+| DER streng, 2sprecher_klar / _kurz / _ueberlappung | 4,5 / 15,0 / 4,8 % | 2,1 / 27,3 / 5,3 % |
+| DER streng, 4sprecher_besprechung | **31,4 %**, 3 von 4 Sprechern | 72,3 %, 2 von 4 Sprechern |
+| **DER streng, Mittel** | **13,9 %** | 26,8 % |
+| WER 2sprecher_klar / _kurz | 0,000 / 0,333 | **0,000 / 0,000** |
+| WER 4sprecher_besprechung | **0,036** | 0,364 |
+| WER, Mittel ohne Überlappung | 0,123 | 0,121 |
+| WER, Überlappung | 0,054 | **0,000** |
+| WER, gemischte Szenen | **0,015** | 0,023 |
+| Sprache je Beitrag | erkannt (16 von 16 mit `de,en`) | keine Angabe |
+| 30-min-Hörspiel | Zeitachse nach 5 s, Text nach 92 s | alles zusammen nach 132 s |
+
+Weg B schreibt Zweiergespräche fehlerfrei, auch die kurzen Einwortbeiträge,
+an denen Rumble ohne Umgebung scheitert. In der Vierer-Besprechung findet er
+aber nur zwei Stimmen, und seine Wortzeiten verrutschen: die Wörter von B
+(laut Wahrheit 4,9 bis 7,6 s) setzt er in den Beitrag von C (ab 8,2 s). Ein
+zweiter Lauf mit gröberer Segmentbildung kam auf 23,2 % DER; die Werte
+streuen also. Weg A bleibt die Vorgabe: bessere Sprechertrennung ab drei
+Stimmen, Zeitachse nach Sekunden statt Minuten, Sprache je Beitrag, Aufnahmen
+bis 4 h statt 1 h, und er passt auf ein kleines GPU-Häppchen.
+
 ## Was die Zahlen nicht sagen
 
 Alle Szenen mit Referenz sind **synthetisch** und kurz: vier deutsche, zwei

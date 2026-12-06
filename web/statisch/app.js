@@ -178,13 +178,16 @@ function protokollAnlegen() {
     // Zellen ueber das DOM statt innerHTML: Sprechernamen und Texte kommen vom
     // Server und werden so nie als HTML gelesen; und die Content-Security-
     // Policy erlaubt keine style-Attribute im Markup.
-    for (const [klasse, inhalt] of [["zeit", zeit(s.start)], ["wer", null], ["text", "…"]]) {
+    // Bei Weg B kommt der Text schon mit der Zeitachse.
+    s.text = einzeilig(s.text);
+    for (const [klasse, inhalt] of [["zeit", zeit(s.start)], ["wer", null], ["text", s.text || "…"]]) {
       const td = document.createElement("td");
       td.className = klasse;
       if (inhalt === null) td.appendChild(sprecherMarke(s.sprecher));
       else td.textContent = inhalt;
       tr.appendChild(td);
     }
+    if (s.text) tr.className = "";
     tr.onclick = () => { $("ton").currentTime = s.start; $("ton").play(); };
     koerper.appendChild(tr);
   });
@@ -194,7 +197,8 @@ async function transkribieren() {
   let fehler = 0;
   const offen = SEGMENTE.map((s, i) => [s, i]).filter(([s]) => !s.text);
   if (!offen.length) {
-    $("fortschritt").textContent = "Keine Beiträge gefunden.";
+    $("fortschritt").textContent = SEGMENTE.length
+      ? `Text kam mit der Zeitachse (${SEGMENTE.length} Beiträge).` : "Keine Beiträge gefunden.";
     fertig();
     return;
   }

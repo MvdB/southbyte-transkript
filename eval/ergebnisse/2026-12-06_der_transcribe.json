@@ -1,0 +1,95 @@
+{
+  "dienste": {
+    "transcribe": "http://transcribe:8020"
+  },
+  "szenen": {
+    "2sprecher_klar": {
+      "dauer_s": 20.52,
+      "sprecher_wahr": 2,
+      "transcribe": {
+        "sprecher_gefunden": 2,
+        "segmente": 4,
+        "rechenzeit_s": 2.65,
+        "wanduhr_s": 2.83,
+        "streng": {
+          "DER": 0.0213,
+          "FA": 0.0,
+          "MISS": 0.009,
+          "VERWECHSLUNG": 0.0123
+        },
+        "ueblich": {
+          "DER": 0.0,
+          "FA": 0.0,
+          "MISS": 0.0,
+          "VERWECHSLUNG": 0.0
+        }
+      }
+    },
+    "2sprecher_kurz": {
+      "dauer_s": 11.08,
+      "sprecher_wahr": 2,
+      "transcribe": {
+        "sprecher_gefunden": 2,
+        "segmente": 8,
+        "rechenzeit_s": 0.81,
+        "wanduhr_s": 0.89,
+        "streng": {
+          "DER": 0.2733,
+          "FA": 0.0087,
+          "MISS": 0.149,
+          "VERWECHSLUNG": 0.1156
+        },
+        "ueblich": {
+          "DER": 0.05,
+          "FA": 0.0,
+          "MISS": 0.05,
+          "VERWECHSLUNG": 0.0
+        }
+      }
+    },
+    "4sprecher_besprechung": {
+      "dauer_s": 23.84,
+      "sprecher_wahr": 4,
+      "transcribe": {
+        "sprecher_gefunden": 2,
+        "segmente": 7,
+        "rechenzeit_s": 1.55,
+        "wanduhr_s": 1.64,
+        "streng": {
+          "DER": 0.7233,
+          "FA": 0.2589,
+          "MISS": 0.243,
+          "VERWECHSLUNG": 0.2214
+        },
+        "ueblich": {
+          "DER": 0.7112,
+          "FA": 0.273,
+          "MISS": 0.2745,
+          "VERWECHSLUNG": 0.1637
+        }
+      }
+    },
+    "2sprecher_ueberlappung": {
+      "dauer_s": 16.64,
+      "sprecher_wahr": 2,
+      "transcribe": {
+        "sprecher_gefunden": 2,
+        "segmente": 6,
+        "rechenzeit_s": 1.36,
+        "wanduhr_s": 1.44,
+        "streng": {
+          "DER": 0.0529,
+          "FA": 0.0,
+          "MISS": 0.013,
+          "VERWECHSLUNG": 0.0399
+        },
+        "ueblich": {
+          "DER": 0.0,
+          "FA": 0.0,
+          "MISS": 0.0,
+          "VERWECHSLUNG": 0.0
+        }
+      }
+    }
+  }
+}

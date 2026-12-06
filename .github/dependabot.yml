@@ -22,6 +22,12 @@ updates:
   # Requires-Python <3.14 verlangt (Stand 06.12.2026). Seine Python-Pakete
   # (kombi/requirements.txt) erneuert man von Hand mit uv, siehe README;
   # Sicherheitsmeldungen dazu kommen trotzdem ueber den Abhaengigkeitsgraphen.
+  # Weg B: das vLLM-Image. Ein neues braucht einen NeMo-Stand, dessen Plugin
+  # dazu passt; vor dem Mergen lokal bauen und eval/ wiederholen.
+  - package-ecosystem: docker
+    directory: /transcribe
+    schedule: {interval: weekly}
+    cooldown: {default-days: 7}
   - package-ecosystem: docker
     directory: /kombi
     schedule: {interval: weekly}

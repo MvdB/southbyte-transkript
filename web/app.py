@@ -132,6 +132,10 @@ def zusammenfuegen(segmente: list[dict]) -> list[dict]:
         vor = raus[-1] if raus else None
         if vor and vor["sprecher"] == s["sprecher"] and s["start"] - vor["ende"] <= MAX_LUECKE_S:
             vor["ende"] = max(vor["ende"], s["ende"])
+            # Weg B liefert den Text gleich mit, Weg A erst je Beitrag.
+            text = " ".join(t for t in (vor.get("text"), s.get("text")) if t)
+            if text:
+                vor["text"] = text
             vor["teile"] = vor.get("teile", 1) + 1
         else:
             raus.append(dict(s))

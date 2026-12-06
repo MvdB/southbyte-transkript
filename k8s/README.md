@@ -9,6 +9,8 @@ einer ganzen GPU:
 | `web` | `southbyte-transkript-web` | keine | Oberfläche (Port 8030), spricht die Modelle über `localhost` an |
 
 Schlichte YAML-Dateien mit Kustomize, kein Helm: `kubectl apply -k k8s/`.
+Weg B (Nemotron-3.5-Transcribe allein) gibt es nur für compose: Er braucht
+eine ganze Blackwell-GPU und ein lokal gebautes Image.
 
 | Datei | Inhalt |
 |---|---|
