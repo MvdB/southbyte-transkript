@@ -99,7 +99,7 @@ misst das nur Laufzeit und Robustheit, keine Genauigkeit.
 
 | | |
 |---|---|
-| Zeitachse | 4,7 s Wanduhr, davon 2,5 s Modell; 8 Stimmen, 294 Beiträge (523 vor dem Zusammenfassen) |
+| Zeitachse | 4,7 s Wanduhr, davon 2,5 s Modell; 8 erkannte Stimmen (die wahre Zahl ist nicht nachgezählt), 294 Beiträge (523 vor dem Zusammenfassen) |
 | Text | 92 s für alle Beiträge, 0,31 s je Beitrag; 0 Fehler, 13 Beiträge leer |
 | Sprache | 288 Deutsch, 6 Fehlgriffe (Niederländisch, Dänisch, Ungarisch); mit `SPRACHEN_ERLAUBT=de,en` würden sie verworfen und mit der Sprache des Sprechers neu geschrieben |
 

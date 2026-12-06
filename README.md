@@ -33,7 +33,7 @@ Szenen und einer echten Aufnahme (Einzelheiten und Vorbehalte in
 | Text, WER, 3 deutsche Szenen | 0,123 |
 | Text, WER, Szene mit Überlappung | 0,054 |
 | Sprache richtig erkannt, 2 deutsch-englische Szenen | 16 von 16 mit `SPRACHEN_ERLAUBT=de,en`, sonst 15 von 16 |
-| 30-min-Hörspiel, 8 Stimmen, 294 Beiträge | Zeitachse nach 5 s, ganzer Text nach 92 s |
+| 30-min-Hörspiel, 8 erkannte Stimmen, 294 Beiträge | Zeitachse nach 5 s, ganzer Text nach 92 s |
 
 **Was es nicht kann:**
 

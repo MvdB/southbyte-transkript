@@ -204,7 +204,8 @@ dass nichts als root läuft und kein Dateiname als Pfad durchschlug).
   Modelle rechnen eine nach der anderen, die Plätze oben sind schnell belegt,
   dann bekommen andere 503. Gegen absichtliche Last hilft nur, was vor dem
   Ingress steht: Anmeldung und eine Grenze je Client.
-- **Erster Aufruf lädt die Modelle**, danach unter 0,2 s je Beitrag.
+- **Erster Aufruf lädt die Modelle** (rund 9 s), danach rund 0,3 s je Beitrag
+  (gemessen an einer echten 30-min-Aufnahme, siehe `eval/`).
 - **Sprache:** `SPRACHEN_ERLAUBT=de,en` ist gesetzt; erkennt Rumble etwas
   anderes, läuft der Beitrag mit der Sprache des Sprechers noch einmal.
 - **Ingress:** Die Annotationen in `ingress.yaml` gelten für ingress-nginx.
