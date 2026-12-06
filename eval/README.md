@@ -12,17 +12,18 @@ Alle Ergebnisse vom 06.12.2026, gemessen mit dem Kombi-Image auf arm64
 Misst die Diarisierungsgüte (DER) gegen ein Testset mit RTTM-Wahrheit. Die
 DER-Rechnung kommt aus NeMo (`score_labels_from_rttm_labels`, intern md-eval,
 der NIST-Standard); eine eigene Implementierung würde am Ende sich selbst
-messen. Deshalb läuft das Skript im Kombi-Container, der NeMo mitbringt:
+messen. Deshalb läuft das Skript in einem Container aus dem Kombi-Image, das
+NeMo mitbringt, und fragt den laufenden Dienst über das compose-Netz:
 
 ```bash
-docker cp eval/vergleich_der.py transkript-kombi:/tmp/vergleich_der.py
-docker cp <testset-verzeichnis> transkript-kombi:/tmp/daten
-docker exec transkript-kombi python3 /tmp/vergleich_der.py \
-  --manifest /tmp/daten/manifest.jsonl --dienst kombi=http://127.0.0.1:8020 \
-  --ziel /tmp/der.json
+docker run --rm --network southbyte-transkript_default --user "$(id -u)" -e HOME=/tmp \
+  -v "$PWD/eval:/eval:ro" -v <testset-verzeichnis>:/daten:ro -v "$PWD/eval/ergebnisse:/raus" \
+  --entrypoint python3 ghcr.io/mvdb/southbyte-transkript-kombi:0.1.0 \
+  /eval/vergleich_der.py --manifest /daten/manifest.jsonl \
+  --dienst kombi=http://kombi:8020 --ziel /raus/<datum>_der_kombi.json
 ```
 
-Die Pfade im Manifest müssen auf den Container zeigen. Zwei Strengegrade,
+Die Pfade im Manifest müssen auf `/daten` zeigen. Zwei Strengegrade,
 weil die Zahl ohne diese Angabe nicht lesbar ist:
 
 - **streng:** collar 0,00, Überlappung zählt mit. So bewertet NVIDIA selbst.

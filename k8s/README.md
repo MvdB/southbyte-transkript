@@ -19,6 +19,7 @@ Schlichte YAML-Dateien mit Kustomize, kein Helm: `kubectl apply -k k8s/`.
 | `ingress.yaml` | Zugang aus dem Netz — **Hostname und TLS-Secret eintragen** |
 | `networkpolicy.yaml` | rein nur auf 8030, raus gar nichts |
 | `modelle-pvc.yaml` | Modellspeicher |
+| `signaturpruefung.yaml` | optional, nicht in Kustomize: Kyverno-Regel, die nur signierte Images zulässt |
 
 ## Wie viel GPU
 
@@ -63,10 +64,16 @@ cosign verify ghcr.io/mvdb/southbyte-transkript-kombi:0.1.0 \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
 
-Im Cluster übernimmt das eine Zulassungsprüfung (Sigstore Policy Controller
-oder Kyverno `verifyImages`) mit denselben beiden Angaben. Auch die beiden
+Im Cluster übernimmt das eine Zulassungsprüfung mit denselben beiden Angaben.
+Für Kyverno ab v1.20 liegt sie bereit:
+[`signaturpruefung.yaml`](signaturpruefung.yaml) lässt im Namespace nur Images
+zu, die dieser Workflow signiert hat, und schreibt den Tag auf den Digest fest
+(`kubectl apply -f k8s/signaturpruefung.yaml`). Auch die beiden
 Architektur-Images sind einzeln signiert, die Prüfung greift also auch, wenn
-der Knoten nur den Digest seiner Architektur auflöst.
+der Knoten nur den Digest seiner Architektur auflöst. Mit der Kyverno-CLI
+geprüft ist, dass die Regel lädt, fremde Images durchlässt und
+Transkript-Images ohne geprüften Digest abweist; gegen einen Cluster noch
+nicht.
 
 ### In eine eigene Registry spiegeln
 
@@ -118,7 +125,9 @@ kubectl -n transkript rollout restart deployment/transkript
 
 Der Hilfs-Pod erfüllt das Profil `restricted` des Namespace. Liegt der
 Modellspeicher im Cluster schon auf einem Volume (NFS o. ä.), das statt des
-PVC im Deployment eintragen.
+PVC im Deployment eintragen. Die Modelle in den Revisionen aus dem README
+herunterladen: Die Diarisierung prüft die Prüfsumme ihrer `.nemo`-Datei, und
+bei einer anderen Datei wird der Pod nicht bereit (`MODELL_SHA256`).
 
 ## Eigenes Erscheinungsbild
 
@@ -155,9 +164,10 @@ lahmlegt:
   `AUFBEWAHRUNG_H` Stunden; ein Neustart nimmt alles mit. Die Texte der
   Beiträge gibt der Server an den Browser weiter, ohne sie zu speichern.
   Namen und das fertige Protokoll entstehen im Browser.
-- **Präparierte Dateien:** Nur Audio- und Videocontainer kommen bis ffmpeg;
-  Playlists und Listenformate, die weitere Dateien oder Adressen nachladen,
-  werden vorher abgewiesen. ffmpeg darf nur lokale Dateien lesen, jeder Aufruf
+- **Präparierte Dateien:** Nur Audio- und Videocontainer mit einem Audio-Codec
+  von einer festen Liste kommen bis ffmpeg, und ffmpeg darf nur deren Decoder
+  öffnen; Playlists und Listenformate, die weitere Dateien oder Adressen
+  nachladen, werden vorher abgewiesen. ffmpeg darf nur lokale Dateien lesen, jeder Aufruf
   hat eine Zeitgrenze. Die Dauer ist begrenzt (`MAX_DAUER_S`, 4 h), vorab
   und hart beim Umwandeln: Stille packt sich auf fast nichts zusammen, 10 h
   passen in 6,8 MB. Der Dateiname aus dem Browser wird nie als Pfad benutzt.
