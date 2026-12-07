@@ -17,7 +17,7 @@ Schlichte YAML-Dateien mit Kustomize, kein Helm: `kubectl apply -k k8s/`.
 | `deployment.yaml` | der Pod: zwei Container, ohne root, nur lesbares Dateisystem |
 | `service.yaml` | nur Port 8030 der Oberfläche |
 | `ingress.yaml` | Zugang aus dem Netz — **Hostname und TLS-Secret eintragen** |
-| `networkpolicy.yaml` | rein nur auf 8030, raus gar nichts |
+| `networkpolicy.yaml` | rein nur auf 8030, raus nur DNS und HTTPS (für das Laden der Modelle) |
 | `modelle-pvc.yaml` | Modellspeicher |
 | `signaturpruefung.yaml` | optional, nicht in Kustomize: Kyverno-Regel, die nur signierte Images zulässt |
 
@@ -96,38 +96,29 @@ kubectl -n transkript create secret docker-registry transkript-registry \
   --docker-server=<registry> --docker-username=<name> --docker-password=<token>
 ```
 
-## Modelle in den Speicher
+## Modelle
 
-Die Modelle stecken nicht im Image. Der PVC `transkript-modelle` muss diese
-Ordner enthalten:
-
-```
-nvidia--Nemotron-3-Diarization/Nemotron-3-Diarization.nemo
-Reson8--Rumble-2-Flash/
-```
-
-Einmalig befüllen über einen Hilfs-Pod, der den PVC beschreibbar einhängt
-(die NetworkPolicy betrifft nur den Transkript-Pod, nicht diesen):
+Die Modelle stecken nicht im Image. Beim ersten Start lädt der
+Modellcontainer sie selbst in den PVC `transkript-modelle` (rund 1,2 GB, die
+getesteten Revisionen, die Diarisierung prüft danach ihre Prüfsumme); bei
+jedem weiteren Start findet er sie dort vor. Ein Hugging-Face-Token ist nicht
+nötig, wird aber benutzt, wenn es ihn gibt:
 
 ```bash
-kubectl apply -k k8s/
-kubectl -n transkript run befuellen --image=busybox --restart=Never \
-  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":10001,"fsGroup":10001,"seccompProfile":{"type":"RuntimeDefault"}},
-  "volumes":[{"name":"m","persistentVolumeClaim":{"claimName":"transkript-modelle"}}],
-  "containers":[{"name":"befuellen","image":"busybox","command":["sleep","3600"],
-  "securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},
-  "volumeMounts":[{"name":"m","mountPath":"/modelle"}]}]}}'
-kubectl -n transkript cp ~/hf_models/nvidia--Nemotron-3-Diarization befuellen:/modelle/
-kubectl -n transkript cp ~/hf_models/Reson8--Rumble-2-Flash befuellen:/modelle/
-kubectl -n transkript delete pod befuellen
-kubectl -n transkript rollout restart deployment/transkript
+kubectl -n transkript create secret generic transkript-hf --from-literal=token=<hf-token>
 ```
 
-Der Hilfs-Pod erfüllt das Profil `restricted` des Namespace. Liegt der
-Modellspeicher im Cluster schon auf einem Volume (NFS o. ä.), das statt des
-PVC im Deployment eintragen. Die Modelle in den Revisionen aus dem README
-herunterladen: Die Diarisierung prüft die Prüfsumme ihrer `.nemo`-Datei, und
-bei einer anderen Datei wird der Pod nicht bereit (`MODELL_SHA256`).
+Dafür lässt die NetworkPolicy DNS und HTTPS hinaus. Liegen die Modelle im PVC,
+lässt sich das wieder ganz sperren:
+
+```bash
+kubectl -n transkript patch networkpolicy transkript --type=json \
+  -p '[{"op":"replace","path":"/spec/egress","value":[]}]'
+```
+
+Liegt der Modellspeicher im Cluster schon auf einem Volume (NFS o. ä.), das
+statt des PVC im Deployment eintragen; findet der Container die Modelle dort,
+lädt er nichts.
 
 ## Eigenes Erscheinungsbild
 
@@ -157,7 +148,8 @@ Anmeldung und einer Grenze je Client davor (Beispiel auskommentiert in
 - **Pod:** beide Container ohne root, ohne Capabilities, mit seccomp und nur
   lesbarem Dateisystem; beschreibbar sind nur begrenzte `emptyDir`-Volumes,
   nicht die Platte des Knotens. Der Namespace erzwingt das Profil
-  `restricted`, die NetworkPolicy lässt nichts hinaus.
+  `restricted`, die NetworkPolicy lässt nur DNS und HTTPS hinaus (für das
+  Laden der Modelle; danach ganz sperrbar, siehe oben).
 
 Prüfen lässt sich das gegen die laufende Installation über eine
 Portweiterleitung (das Prüfskript spricht nur HTTP):

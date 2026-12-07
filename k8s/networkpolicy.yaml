@@ -1,10 +1,12 @@
-# Rein nur zur Oberflaeche, raus gar nichts.
+# Rein nur zur Oberflaeche, raus nur DNS und HTTPS.
 #
-# Die Modelle laufen offline (HF_HUB_OFFLINE), die Container sprechen nur ueber
-# localhost miteinander — der Pod braucht keine einzige ausgehende Verbindung,
-# nicht einmal DNS. Selbst wenn eine praeparierte Datei ffmpeg doch zu einem
-# Netzabruf braechte, ginge er ins Leere. Die Ports 8020/8021 sind von aussen
-# ohnehin nicht freigegeben; hier zusaetzlich gesperrt.
+# Hinaus muss der Pod nur einmal: beim ersten Start laedt der Modellcontainer
+# die Modelle von Hugging Face in den PVC (MODELLE_LADEN). Sonst laufen die
+# Modelle offline, und die Container sprechen nur ueber localhost miteinander.
+# Liegen die Modelle im PVC, laesst sich ausgehender Verkehr ganz sperren
+# (egress: [], siehe k8s/README.md); ffmpeg liest ohnehin nur lokale Dateien.
+# Die Ports 8020/8021 sind von aussen nicht freigegeben; hier zusaetzlich
+# gesperrt.
 #
 # Wirkt nur, wenn das CNI des Clusters NetworkPolicies durchsetzt (Calico,
 # Cilium u. a.). Sonst ist die Datei harmlos, schuetzt aber nicht.
@@ -20,4 +22,9 @@ spec:
   ingress:
     - ports:
         - {protocol: TCP, port: 8030}
-  egress: []
+  egress:
+    - ports:
+        - {protocol: UDP, port: 53}
+        - {protocol: TCP, port: 53}
+    - ports:
+        - {protocol: TCP, port: 443}

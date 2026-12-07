@@ -57,7 +57,8 @@ Geschützt werden die einzelne Aufnahme und die Verfügbarkeit:
 - **Browser und Betrieb:** Content-Security-Policy und Sicherheitsheader,
   Container ohne root, ohne Capabilities und mit nur lesbarem Dateisystem,
   unter Kubernetes zusätzlich Pod-Security-Profil `restricted` und eine
-  NetworkPolicy ohne ausgehenden Verkehr. Eine optionale Kyverno-Regel lässt
+  NetworkPolicy, die hinaus nur DNS und HTTPS zum Laden der Modelle erlaubt
+  (danach ganz sperrbar). Eine optionale Kyverno-Regel lässt
   im Cluster nur signierte Images zu ([`k8s/signaturpruefung.yaml`](k8s/signaturpruefung.yaml)).
 
 Ausführlich in [`k8s/README.md`](k8s/README.md#sicherheit-ohne-anmeldung),

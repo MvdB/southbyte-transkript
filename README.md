@@ -76,7 +76,8 @@ Prüfsumme.
   lesbar, deren Nummer als `MODELLE_GID` setzen; der Container läuft nicht als
   root.
 - **Kubernetes:** [`k8s/`](k8s/README.md), mit Signaturprüfung und
-  GPU-Bedarf.
+  GPU-Bedarf; dort lädt der Container die Modelle beim ersten Start selbst in
+  seinen Speicher, ein Hugging-Face-Token ist optional.
 - **Eigenes Erscheinungsbild** (Name, Farben, Logo): [`themen/`](themen/README.md).
 
 Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
