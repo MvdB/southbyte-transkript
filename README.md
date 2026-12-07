@@ -78,21 +78,21 @@ Prüfsumme.
   root.
 - **Kubernetes:** [`k8s/`](k8s/README.md), mit Signaturprüfung und
   GPU-Bedarf.
-- **Weg B, ein Modell für alles:** Nemotron-3.5-Transcribe liefert Sprecher und
-  Text in einem Durchgang. Es braucht eine Blackwell-GPU mit rund 45 GB freiem
-  Speicher, nimmt Aufnahmen bis 1 h, und sein Image baut lokal (rund 27 GB,
-  das Modell 21 GB, der erste Start einige Minuten). Sprecher trennt es so gut
-  wie Weg A, den Text schreibt es auf den deutschen Szenen genauer, auf den
-  deutsch-englischen schlechter, und bei schnellen Wechseln landen einzelne
-  Sätze beim falschen Sprecher; die Zeitachse kommt erst am Ende. Vergleich in
-  [`eval/`](eval/README.md#weg-a-gegen-weg-b). Beenden mit
-  `docker compose -f compose.yaml -f compose.transcribe.yaml down`, sonst
-  bleibt das Modell im Speicher.
+- **Weg B daneben, ein Modell für alles:** Nemotron-3.5-Transcribe liefert
+  Sprecher und Text in einem Durchgang, mit eigener Oberfläche auf
+  <http://127.0.0.1:8031> neben Weg A. Es braucht eine Blackwell-GPU mit rund
+  45 GB freiem Speicher, nimmt Aufnahmen bis 1 h, und sein Image baut lokal
+  (rund 27 GB, das Modell 21 GB, der erste Start einige Minuten). Sprecher
+  trennt es so gut wie Weg A, den Text schreibt es auf den deutschen Szenen
+  genauer, auf den deutsch-englischen schlechter, und bei schnellen Wechseln
+  landen einzelne Sätze beim falschen Sprecher; die Zeitachse kommt erst am
+  Ende. Vergleich in [`eval/`](eval/README.md#weg-a-gegen-weg-b).
 
   ```bash
   hf download nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4 --revision 66c6adc4020179567074d0399cda2a4eeb2bb347 \
     --local-dir ~/hf_models/nvidia--NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4
-  docker compose -f compose.yaml -f compose.transcribe.yaml up -d --build
+  docker compose -f compose.yaml -f compose.transcribe.yaml up -d      # A und B
+  docker compose -f compose.yaml -f compose.transcribe.yaml rm -sf transcribe web-b   # nur B beenden
   ```
 - **Eigenes Erscheinungsbild** (Name, Farben, Logo): [`themen/`](themen/README.md).
 
