@@ -167,7 +167,7 @@ Exitcode = Zahl der Fehler.
   Modelle rechnen eine nach der anderen, die Plätze oben sind schnell belegt,
   dann bekommen andere 503. Gegen absichtliche Last hilft nur, was vor dem
   Ingress steht: Anmeldung und eine Grenze je Client.
-- **Erster Aufruf lädt die Modelle** (rund 9 s), danach rund 0,3 s je Beitrag
+- **Erster Aufruf lädt die Modelle** (rund 9 s), danach rund 0,4 s je Beitrag
   (gemessen an einer echten 30-min-Aufnahme, siehe `eval/`).
 - **Sprache:** `SPRACHEN_ERLAUBT=de,en` ist gesetzt; erkennt Rumble etwas
   anderes, läuft der Beitrag mit der Sprache des Sprechers noch einmal.

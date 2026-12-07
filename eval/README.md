@@ -96,15 +96,15 @@ Sprache.
 ## Echte Aufnahme: Laufzeit
 
 Eine 30-minütige Hörspielfolge, 48 kHz Stereo als MP3, über die Oberfläche
-mit Sprache „automatisch". Die Aufnahme liegt nicht im Repository, die Rechte
+mit Sprache „automatisch", gemessen am 07.12.2026. Die Aufnahme liegt nicht im Repository, die Rechte
 liegen beim Sender; deshalb hier nur Kennzahlen, kein Text. Ohne Referenz
 misst das nur Laufzeit und Robustheit, keine Genauigkeit.
 
 | | |
 |---|---|
-| Zeitachse | 4,7 s Wanduhr, davon 2,5 s Modell; 8 erkannte Stimmen (die wahre Zahl ist nicht nachgezählt), 294 Beiträge (523 vor dem Zusammenfassen) |
-| Text | 92 s für alle Beiträge, 0,31 s je Beitrag; 0 Fehler, 13 Beiträge leer |
-| Sprache | 288 Deutsch, 6 Fehlgriffe (Niederländisch, Dänisch, Ungarisch); mit `SPRACHEN_ERLAUBT=de,en` würden sie verworfen und mit der Sprache des Sprechers neu geschrieben |
+| Zeitachse | 4,5 s Wanduhr, davon 2,4 s Modell (beim allerersten Aufruf 12 s, weil die Modelle laden); 8 erkannte Stimmen (die wahre Zahl ist nicht nachgezählt), 269 Beiträge (523 vor dem Zusammenfassen) |
+| Text | 100 s für alle Beiträge, 0,37 s je Beitrag; 0 Fehler, 11 Beiträge leer |
+| Sprache | 261 Deutsch, 8 Fehlgriffe (Niederländisch, Dänisch, Slowenisch, Ungarisch); mit `SPRACHEN_ERLAUBT=de,en` würden sie verworfen und mit der Sprache des Sprechers neu geschrieben |
 
 ## Was die Zahlen nicht sagen
 
