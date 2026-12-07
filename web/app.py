@@ -252,6 +252,11 @@ class Schutz:
                     kopf.setdefault(k, v)
                 if pfad.startswith("/api/") or pfad == "/health":
                     kopf["Cache-Control"] = "no-store"
+                else:
+                    # Seite, Skripte, Thema: jedes Mal kurz nachfragen (ETag,
+                    # sonst 304). Ohne das behaelt der Browser nach einem Update
+                    # stundenlang das alte Skript.
+                    kopf.setdefault("Cache-Control", "no-cache")
             await send(nachricht)
 
         if scope["method"] != "POST":
