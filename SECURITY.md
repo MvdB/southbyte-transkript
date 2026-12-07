@@ -72,11 +72,10 @@ signiert. Prüfen: [`k8s/README.md`](k8s/README.md#signatur-prüfen).
   eines festen Commits, ebenfalls mit Prüfsumme. Gebaut wird ohne Pakete, die
   nicht in der Liste stehen, auch nicht als Bauwerkzeug.
 - **Erst prüfen, dann veröffentlichen:** Trivy scannt jedes Image über seinen
-  Digest, bevor es einen Tag oder eine Signatur bekommt. Eine kritische Lücke
-  mit verfügbarem Fix im Web-Image hält den Lauf an. Im Kombi-Image meldet
-  Trivy derzeit vier HIGH-Lücken in fsspec, hydra-core und lightning; deren
-  Versionen legt NeMo selbst fest, ein Überschreiben würde die Diarisierung
-  riskieren.
+  Digest, bevor es einen Tag oder eine Signatur bekommt. Eine Lücke der Stufe
+  HIGH oder CRITICAL, für die es einen Fix gibt, hält den Lauf an, in beiden
+  Images. Die Lockdateien prüft Trivy zusätzlich bei jedem PR und einmal die
+  Woche, damit neue Lücken auch zwischen zwei Releases auffallen.
 - **Weg B** wird nicht veröffentlicht, sondern lokal gebaut: das vLLM-Image per
   Digest, dazu 67 Pakete mit Prüfsumme ([`transcribe/requirements.txt`](transcribe/requirements.txt)),
   NeMo als Archiv eines festen Commits. vLLM hört nur im Container

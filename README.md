@@ -21,8 +21,9 @@ einziges großes Modell Sprecher und Text (Weg B, siehe unten).
 Die Sprache erkennt Rumble je Beitrag selbst, auch wenn eine Besprechung
 zwischen Deutsch und Englisch wechselt. Kurze Beiträge unter 2 s übernehmen
 die Sprache ihres Sprechers, weil ein einzelnes „Ja." keinen Anhalt gibt.
-Aufeinanderfolgende Beiträge desselben Sprechers werden zusammengefasst; die
-Diarisierung zerschneidet Sätze sonst an Atempausen.
+Aufeinanderfolgende Beiträge desselben Sprechers werden zu einem, solange
+niemand anderes dazwischen spricht, auch über lange Pausen. Die ASR hört davon
+nur die gesprochenen Abschnitte, die Zeitachse zeigt sie einzeln.
 
 Gemessen am 06.12.2026 Ende zu Ende über die Oberfläche, auf synthetischen
 Szenen und einer echten Aufnahme (Einzelheiten und Vorbehalte in
@@ -104,7 +105,7 @@ Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
 | `AUFBEWAHRUNG_H` | `6` | danach löscht die Oberfläche liegengebliebene Aufnahmen |
 | `ABLAGE_MAX_MB` | `2000` | alle gleichzeitig liegenden Aufnahmen zusammen (gut 110 MB je Stunde); darüber 503 |
 | `GLEICHZEITIG`, `GLEICHZEITIG_TEXT` | `3`, `4` | Diarisierungen und Transkript-Anfragen zugleich; darüber 503 |
-| `MAX_LUECKE_S` | `2.0` | bis hierhin werden Beiträge desselben Sprechers zusammengefasst |
+| `MAX_LUECKE_S` | `2.0` | Pausen bis hierhin hört die ASR innerhalb eines Beitrags mit, längere schneidet sie heraus |
 | `AUTO_MIN_S` | `2.0` | ab dieser Länge erkennt Rumble die Sprache eines Beitrags selbst |
 | `SPRACHE_VORGABE` | `de` | Sprache, bevor irgendetwas erkannt ist |
 | `SPRACHEN_ERLAUBT` | leer | z. B. `de,en`; jede andere erkannte Sprache gilt als Fehlgriff |
@@ -132,8 +133,10 @@ Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
 
 Der Code steht unter [MIT](LICENSE). Sicherheitslücken bitte vertraulich
 melden, siehe [SECURITY.md](SECURITY.md). Die Modelle stecken nicht in den
-Images und haben eigene Lizenzen; torch und die CUDA-Laufzeit kommen als
-NVIDIA-Pakete von PyPI, unter deren Lizenzen.
+Images und haben eigene Lizenzen. In den Images stecken Fremdpakete unter
+ihren eigenen Lizenzen: torch und die CUDA-Laufzeit als NVIDIA-Pakete von PyPI,
+ffmpeg und die übrigen Systempakete aus Debian (Quellen dort); die SBOM jedes
+Images listet sie.
 
 | Modell | Lizenz |
 |---|---|

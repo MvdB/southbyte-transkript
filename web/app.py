@@ -77,9 +77,10 @@ ABLAGE = Path(os.environ.get("ABLAGE", "/ablage"))
 # aendert damit auch die Zusage an den Nutzer.
 AUFBEWAHRUNG_H = float(os.environ.get("AUFBEWAHRUNG_H", "6"))
 # Zwei Beitraege desselben Sprechers hintereinander sind ein Beitrag. Die
-# Diarisierung zerschneidet Saetze an Atempausen; zusammengefuegt bekommt die
-# ASR mehr Zusammenhang und das Protokoll weniger Bruchstuecke. Groessere
-# Luecken bleiben getrennt, sonst spannt ein Balken ueber eine lange Stille.
+# Aufeinanderfolgende Beitraege desselben Sprechers werden im Protokoll zu
+# einem, solange niemand anderes dazwischen spricht, auch ueber lange Pausen.
+# Die ASR hoert davon nur Abschnitte: Pausen bis MAX_LUECKE_S bleiben drin
+# (Saetze ueber Atempausen bleiben ganz), laengere Stille schneidet sie heraus.
 MAX_LUECKE_S = float(os.environ.get("MAX_LUECKE_S", "2.0"))
 # Obergrenze fuer alle gleichzeitig liegenden Aufnahmen zusammen. Ohne sie
 # fuellen ein paar grosse Uploads das Volume — unter Kubernetes wird der Pod
@@ -126,11 +127,19 @@ FENSTER_MAX_S = max(60.0, float(os.environ.get("FENSTER_MAX_S", "600")))
 FENSTER_RAND_S = 1.0
 
 def zusammenfuegen(segmente: list[dict]) -> list[dict]:
-    """Aufeinanderfolgende Beitraege desselben Sprechers zu einem machen."""
+    """Aufeinanderfolgende Beitraege desselben Sprechers zu einem machen.
+
+    "abschnitte" haelt fest, wo darin gesprochen wird: Teile mit Pausen bis
+    MAX_LUECKE_S gehoeren zu einem Abschnitt, laengere Pausen trennen."""
     raus: list[dict] = []
     for s in sorted(segmente, key=lambda x: x["start"]):
         vor = raus[-1] if raus else None
-        if vor and vor["sprecher"] == s["sprecher"] and s["start"] - vor["ende"] <= MAX_LUECKE_S:
+        if vor and vor["sprecher"] == s["sprecher"]:
+            letzter = vor["abschnitte"][-1]
+            if s["start"] - letzter[1] <= MAX_LUECKE_S:
+                letzter[1] = max(letzter[1], s["ende"])
+            else:
+                vor["abschnitte"].append([s["start"], s["ende"]])
             vor["ende"] = max(vor["ende"], s["ende"])
             # Weg B liefert den Text gleich mit, Weg A erst je Beitrag.
             text = " ".join(t for t in (vor.get("text"), s.get("text")) if t)
@@ -138,7 +147,7 @@ def zusammenfuegen(segmente: list[dict]) -> list[dict]:
                 vor["text"] = text
             vor["teile"] = vor.get("teile", 1) + 1
         else:
-            raus.append(dict(s))
+            raus.append({**s, "abschnitte": [[s["start"], s["ende"]]]})
     return raus
 
 
@@ -487,6 +496,20 @@ def sprecher_von(kennung: str, start: float, ende: float) -> str | None:
     return treffer.get("sprecher") if treffer else None
 
 
+def abschnitte_von(kennung: str, start: float, ende: float) -> list[tuple[float, float]]:
+    """Wo in [start, ende] gesprochen wird, laut gespeicherter Zeitachse. Ohne
+    passenden Beitrag (oder ohne Zeitachse) das ganze Fenster."""
+    pfad = ABLAGE / f"{kennung}.json"
+    if pfad.exists():
+        for s in json.loads(pfad.read_text()).get("segmente", []):
+            if abs(s["start"] - start) < 1e-3 and abs(s["ende"] - ende) < 1e-3:
+                teile = [(max(a, start), min(e, ende)) for a, e in s.get("abschnitte", [])]
+                teile = [(a, e) for a, e in teile if e > a]
+                if teile:
+                    return teile
+    return [(start, ende)]
+
+
 def fenster_wav(pfad: Path, von: float, bis: float) -> bytes:
     """Den Ausschnitt [von, bis] als eigene kleine WAV."""
     with wave.open(str(pfad)) as w:
@@ -552,6 +575,15 @@ async def asr(c: httpx.AsyncClient, kennung: str, start: float, ende: float,
     return {"text": " ".join(texte), "sprache": erkannt, "rechenzeit_s": round(rechenzeit, 2)}
 
 
+async def asr_abschnitte(c: httpx.AsyncClient, kennung: str,
+                         abschnitte: list[tuple[float, float]], sprache: str) -> dict:
+    """Text fuer einen Beitrag aus mehreren Abschnitten, ohne die Stille dazwischen."""
+    teile = [await asr(c, kennung, a, e, sprache) for a, e in abschnitte]
+    return {"text": " ".join(t["text"] for t in teile if t["text"]),
+            "sprache": next((t["sprache"] for t in teile if t["sprache"]), None),
+            "rechenzeit_s": round(sum(t["rechenzeit_s"] for t in teile), 2)}
+
+
 @app.post("/api/transkript")
 async def api_transkript(anfrage: Request, kennung: str = Form(...), start: float = Form(...),
                          ende: float = Form(...), sprache: str = Form("de")) -> dict:
@@ -571,9 +603,10 @@ async def api_transkript(anfrage: Request, kennung: str = Form(...), start: floa
 
 
 async def transkript_arbeit(kennung: str, start: float, ende: float, sprache: str) -> dict:
+    abschnitte = await run_in_threadpool(abschnitte_von, kennung, start, ende)
     async with httpx.AsyncClient(timeout=600) as c:
         if sprache != "auto":
-            return await asr(c, kennung, start, ende, sprache)
+            return await asr_abschnitte(c, kennung, abschnitte, sprache)
 
         # Gedaechtnis je Aufnahme: welche Sprache zuletzt bei wem erkannt wurde.
         # Liegt neben der Aufnahme und verschwindet mit ihr.
@@ -583,15 +616,15 @@ async def transkript_arbeit(kennung: str, start: float, ende: float, sprache: st
         geerbt = zustand["sprecher"].get(sprecher) or zustand["zuletzt"] or SPRACHE_VORGABE
 
         erkannt = None
-        if ende - start >= AUTO_MIN_S:
-            antwort = await asr(c, kennung, start, ende, "auto")
+        if sum(e - a for a, e in abschnitte) >= AUTO_MIN_S:
+            antwort = await asr_abschnitte(c, kennung, abschnitte, "auto")
             erkannt = kuerzel(antwort.get("sprache"))
             if erkannt and (not SPRACHEN_ERLAUBT or erkannt in SPRACHEN_ERLAUBT):
                 zustand["sprecher"][sprecher or "?"] = erkannt
                 zustand["zuletzt"] = erkannt
                 pfad.write_text(json.dumps(zustand))
                 return {**antwort, "sprache": erkannt, "sprache_quelle": "erkannt"}
-        antwort = await asr(c, kennung, start, ende, geerbt)
+        antwort = await asr_abschnitte(c, kennung, abschnitte, geerbt)
         aus = {**antwort, "sprache": geerbt, "sprache_quelle": "uebernommen"}
         if erkannt:
             aus["verworfen"] = erkannt

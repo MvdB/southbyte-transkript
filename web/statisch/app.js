@@ -79,17 +79,26 @@ async function auswerten() {
   $("export").hidden = true;
   $("stand").textContent = "Sprecher werden getrennt …";
 
-  LAUF = { kennung: null, sprache: $("sprache").value, datei: f };
+  // Jeder Lauf hat seinen eigenen Zustand. Startet waehrenddessen ein neuer
+  // (andere Datei gewaehlt, erneut los), hoert dieser auf und raeumt nur seine
+  // eigene Aufnahme weg, statt mit dem Zustand des neuen weiterzuarbeiten.
+  const lauf = { kennung: null, sprache: $("sprache").value, datei: f };
+  LAUF = lauf;
   let d;
   try {
-    d = await ANBINDUNG.diarisieren(f, LAUF);
+    d = await ANBINDUNG.diarisieren(f, lauf);
   } catch (e) {
+    if (lauf !== LAUF) return;
     $("stand").textContent = "Diarisierung fehlgeschlagen: " + e.message;
     $("los").disabled = false;
     return;
   }
 
-  LAUF.kennung = d.kennung || null;
+  lauf.kennung = d.kennung || null;
+  if (lauf !== LAUF) {
+    ANBINDUNG.fertig(lauf);
+    return;
+  }
   SEGMENTE = d.segmente;
   NAMEN = {};
   $("stand").textContent = "";
@@ -103,7 +112,7 @@ async function auswerten() {
   $("ergebnis").hidden = false;
   spurZeichnen(d.dauer_s);
   protokollAnlegen();
-  await transkribieren();
+  await transkribieren(lauf);
 }
 
 /* Farbpunkt plus Name, ohne HTML-Strings. */
@@ -145,23 +154,29 @@ function namenAuffrischen() {
   });
   document.querySelectorAll(".spur .seg").forEach((b) => {
     const s = SEGMENTE[b.dataset.i];
-    b.title = `${anzeige(s.sprecher)} · ${zeit(s.start)}–${zeit(s.ende)}`;
+    b.title = `${anzeige(s.sprecher)} · ${zeit(+b.dataset.von)}–${zeit(+b.dataset.bis)}`;
   });
 }
 
 function spurZeichnen(dauer) {
   const spur = $("spur"), legende = $("legende");
   spur.innerHTML = ""; legende.innerHTML = "";
+  // Ein Beitrag kann laengere Pausen enthalten; die Spur zeigt nur, wo darin
+  // gesprochen wird.
   SEGMENTE.forEach((s, i) => {
-    const b = document.createElement("div");
-    b.className = "seg";
-    b.dataset.i = i;
-    b.style.left = (100 * s.start / dauer) + "%";
-    b.style.width = Math.max(0.15, 100 * (s.ende - s.start) / dauer) + "%";
-    b.style.background = farbe(s.sprecher);
-    b.title = `${anzeige(s.sprecher)} · ${zeit(s.start)}–${zeit(s.ende)}`;
-    b.onclick = () => { $("ton").currentTime = s.start; $("ton").play(); };
-    spur.appendChild(b);
+    (s.abschnitte || [[s.start, s.ende]]).forEach(([von, bis]) => {
+      const b = document.createElement("div");
+      b.className = "seg";
+      b.dataset.i = i;
+      b.dataset.von = von;
+      b.dataset.bis = bis;
+      b.style.left = (100 * von / dauer) + "%";
+      b.style.width = Math.max(0.15, 100 * (bis - von) / dauer) + "%";
+      b.style.background = farbe(s.sprecher);
+      b.title = `${anzeige(s.sprecher)} · ${zeit(von)}–${zeit(bis)}`;
+      b.onclick = () => { $("ton").currentTime = von; $("ton").play(); };
+      spur.appendChild(b);
+    });
   });
   alleSprecher().forEach((sp) => legende.appendChild(namensfeld(sp)));
 }
@@ -193,23 +208,34 @@ function protokollAnlegen() {
   });
 }
 
-async function transkribieren() {
+async function transkribieren(lauf) {
   let fehler = 0;
   const offen = SEGMENTE.map((s, i) => [s, i]).filter(([s]) => !s.text);
   if (!offen.length) {
     $("fortschritt").textContent = SEGMENTE.length
       ? `Text kam mit der Zeitachse (${SEGMENTE.length} Beiträge).` : "Keine Beiträge gefunden.";
-    fertig();
+    fertig(lauf);
     return;
   }
+  // Ein neuerer Lauf hat uebernommen: nichts mehr anfragen, nichts in sein
+  // Protokoll schreiben, nur die eigene Aufnahme loeschen.
+  const abgeloest = () => {
+    if (lauf === LAUF) return false;
+    ANBINDUNG.fertig(lauf);
+    return true;
+  };
   for (let n = 0; n < offen.length; n++) {
+    if (abgeloest()) return;
     const [s, i] = offen[n];
     $("fortschritt").textContent = `Transkription ${n + 1} von ${offen.length} …`;
     const feld = $("z" + i).querySelector(".text");
     try {
-      s.text = einzeilig(await ANBINDUNG.transkript(LAUF, s, i));
+      const text = einzeilig(await ANBINDUNG.transkript(lauf, s, i));
+      if (abgeloest()) return;
+      s.text = text;
       feld.textContent = s.text || "—";
     } catch (e) {
+      if (abgeloest()) return;
       fehler++;
       feld.textContent = "(kein Transkript: " + e.message + ")";
       feld.style.color = "var(--warnung)";
@@ -219,14 +245,14 @@ async function transkribieren() {
   $("fortschritt").textContent = fehler
     ? `Fertig, ${fehler} von ${offen.length} Segmenten ohne Transkript.`
     : `Fertig: ${offen.length} Segmente transkribiert.`;
-  fertig();
+  fertig(lauf);
 }
 
-function fertig() {
+function fertig(lauf) {
   $("export").hidden = false;
   $("los").disabled = false;
   // Die Aufnahme wird jetzt nicht mehr gebraucht.
-  ANBINDUNG.fertig(LAUF);
+  ANBINDUNG.fertig(lauf);
 }
 
 /* --- Export ---

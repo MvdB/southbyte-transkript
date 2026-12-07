@@ -206,8 +206,7 @@ jobs:
           format: table
           output: trivy.txt
           exit-code: "0"
-      - name: Web-Image bei CRITICAL anhalten
-        if: matrix.komponente == 'web'
+      - name: Bei behebbaren Luecken (HIGH, CRITICAL) anhalten
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         env:
           TRIVY_USERNAME: ${{ github.actor }}
@@ -218,7 +217,7 @@ jobs:
         with:
           image-ref: ${{ steps.pfad.outputs.bild }}
           scanners: vuln
-          severity: CRITICAL
+          severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       - name: Bericht in die Zusammenfassung
