@@ -28,10 +28,10 @@ labels:
 images:
   - name: southbyte-transkript-kombi
     newName: ghcr.io/mvdb/southbyte-transkript-kombi
-    newTag: "0.1.0"
+    newTag: "0.2.0"
   - name: southbyte-transkript-web
     newName: ghcr.io/mvdb/southbyte-transkript-web
-    newTag: "0.1.0"
+    newTag: "0.2.0"
 
 # MIG-Strategie "mixed"? Dann heisst die Ressource nach dem Profil,
 # nvidia.com/mig-<profil>; den Namen hier eintragen. Vorgabe ist nvidia.com/gpu.

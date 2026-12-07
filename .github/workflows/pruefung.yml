@@ -31,7 +31,7 @@ jobs:
       - name: Python
         run: ruff check .
       - name: Shell
-        run: shellcheck kombi/start.sh transcribe/start.sh
+        run: shellcheck kombi/start.sh
       - name: Workflows
         run: zizmor --offline .github/workflows/
       - name: Kubernetes-Manifeste
@@ -39,11 +39,15 @@ jobs:
       - name: Oberflaeche bauen und pruefen
         run: |
           set -eu
-          docker build -q -t transkript-web:pruefung web
+          docker build -q -t transkript-web:pruefung --build-arg VERSION=pruefung \
+            --build-arg COMMIT="${GITHUB_SHA}" web
           docker run -d --name web-pruefung -p 127.0.0.1:8030:8030 \
             -e DIARISIERUNG_URL=http://127.0.0.1:1 -e ASR_URL=http://127.0.0.1:1 \
             transkript-web:pruefung
           for _ in $(seq 30); do curl -fs http://127.0.0.1:8030/api/thema >/dev/null && break; sleep 1; done
+          # Die Fusszeile nennt Version und Commit, wie beim Bauen hineingereicht.
+          stand=$(curl -fs http://127.0.0.1:8030/api/thema | python3 -c 'import json,sys; print(json.load(sys.stdin)["stand"])')
+          [ "${stand}" = "pruefung · ${GITHUB_SHA:0:7}" ] || { echo "::error::Stand ${stand}"; exit 1; }
           python3 pruefung/sicherheit.py --ohne-modelle --container web-pruefung
 
   abhaengigkeiten:
@@ -54,14 +58,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Die Lockdateien der veroeffentlichten Images. Weg B baut lokal und
-      # bringt seine Pakete mit dem vLLM-Image mit, er bleibt hier aussen vor.
+      # Die Lockdateien der veroeffentlichten Images.
       - name: Lockdateien auf behebbare Luecken pruefen
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           scan-type: fs
           scan-ref: .
-          skip-dirs: transcribe,eval
+          skip-dirs: eval
           scanners: vuln
           severity: HIGH,CRITICAL
           ignore-unfixed: true

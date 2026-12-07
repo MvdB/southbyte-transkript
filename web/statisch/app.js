@@ -52,7 +52,9 @@ function themaAnwenden(t) {
     });
   }
   $("tagline").textContent = t.tagline || "";
-  $("fuss").textContent = t.fusszeile || "";
+  // Der Stand steht immer da, egal welches Thema: welche Version mit welchem
+  // Commit hier laeuft.
+  $("fuss").textContent = [t.fusszeile, `southbyte-transkript ${t.stand}`].filter(Boolean).join(" · ");
 }
 
 const farbe = (sprecher) => {
@@ -193,7 +195,7 @@ function protokollAnlegen() {
     // Zellen ueber das DOM statt innerHTML: Sprechernamen und Texte kommen vom
     // Server und werden so nie als HTML gelesen; und die Content-Security-
     // Policy erlaubt keine style-Attribute im Markup.
-    // Bei Weg B kommt der Text schon mit der Zeitachse.
+    // Liefert der Modelldienst den Text mit der Zeitachse, ist nichts zu tun.
     s.text = einzeilig(s.text);
     for (const [klasse, inhalt] of [["zeit", zeit(s.start)], ["wer", null], ["text", s.text || "…"]]) {
       const td = document.createElement("td");

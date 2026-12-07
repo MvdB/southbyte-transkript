@@ -141,6 +141,10 @@ jobs:
           platforms: ${{ matrix.plattform.ziel }}
           sbom: true
           provenance: mode=max
+          # Die Oberflaeche zeigt beides in der Fusszeile.
+          build-args: |
+            VERSION=${{ needs.vorbereiten.outputs.version }}
+            COMMIT=${{ github.sha }}
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.version=${{ needs.vorbereiten.outputs.version }}

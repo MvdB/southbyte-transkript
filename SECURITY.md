@@ -29,9 +29,7 @@ Geschützt werden die einzelne Aufnahme und die Verfügbarkeit:
   (`emptyDir`), unter compose im Volume `aufnahmen`, das einen Neustart
   übersteht; Abgelaufenes räumt der Dienst beim Start und alle 15 min weg,
   `docker compose down -v` sofort. Die Texte der Beiträge erzeugt der Server
-  bei Weg A und gibt sie an den Browser weiter, ohne sie zu speichern; bei
-  Weg B kommen sie mit der Zeitachse und liegen bis zum Löschen neben der
-  Aufnahme. Sprechernamen und das fertige Protokoll entstehen im Browser und
+  und gibt sie an den Browser weiter, ohne sie zu speichern. Sprechernamen und das fertige Protokoll entstehen im Browser und
   erreichen den Server nie.
 - **Präparierte Dateien:** ffprobe liest die Datei zuerst, nur als lokale
   Datei, nur mit den Demuxern einer festen Formatliste und mit Zeitgrenze.
@@ -82,11 +80,6 @@ signiert. Prüfen: [`k8s/README.md`](k8s/README.md#signatur-prüfen).
   HIGH oder CRITICAL, für die es einen Fix gibt, hält den Lauf an, in beiden
   Images. Die Lockdateien prüft Trivy zusätzlich bei jedem PR und einmal die
   Woche, damit neue Lücken auch zwischen zwei Releases auffallen.
-- **Weg B** wird nicht veröffentlicht, sondern lokal gebaut: das vLLM-Image per
-  Digest, dazu 67 Pakete mit Prüfsumme ([`transcribe/requirements.txt`](transcribe/requirements.txt)),
-  NeMo als Archiv eines festen Commits. vLLM hört nur im Container
-  (`127.0.0.1`); von außen kommt man nur über den Adapter, der dieselbe
-  Audioprüfung nutzt wie Weg A.
 - **Abwarten:** Dependabot schlägt neue Versionen erst nach sieben Tagen vor;
   kaputte oder kompromittierte Releases fallen meist vorher auf.
   Sicherheitsupdates warten nicht.

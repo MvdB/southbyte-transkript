@@ -3,8 +3,7 @@
 **Wer hat was gesagt.** Aufnahme hochladen, Sprecher trennen, Protokoll lesen.
 Zwei Container: einer mit den beiden Modellen auf der GPU, einer mit der
 Oberfläche. Läuft mit Docker Compose auf einem Rechner mit NVIDIA-GPU oder
-unter Kubernetes auf einem GPU-Häppchen (MIG). Wahlweise übernimmt ein
-einziges großes Modell Sprecher und Text (Weg B, siehe unten).
+unter Kubernetes auf einem GPU-Häppchen (MIG).
 
 ## Was es kann
 
@@ -78,22 +77,6 @@ Prüfsumme.
   root.
 - **Kubernetes:** [`k8s/`](k8s/README.md), mit Signaturprüfung und
   GPU-Bedarf.
-- **Weg B, ein Modell für alles:** Nemotron-3.5-Transcribe liefert Sprecher und
-  Text in einem Durchgang. Es braucht eine Blackwell-GPU mit rund 45 GB freiem
-  Speicher, nimmt Aufnahmen bis 1 h, und sein Image baut lokal (rund 27 GB,
-  das Modell 21 GB, der erste Start einige Minuten). Sprecher trennt es so gut
-  wie Weg A, den Text schreibt es auf den deutschen Szenen genauer, auf den
-  deutsch-englischen schlechter, und bei schnellen Wechseln landen einzelne
-  Sätze beim falschen Sprecher; die Zeitachse kommt erst am Ende. Vergleich in
-  [`eval/`](eval/README.md#weg-a-gegen-weg-b). Beenden mit
-  `docker compose -f compose.yaml -f compose.transcribe.yaml down`, sonst
-  bleibt das Modell im Speicher.
-
-  ```bash
-  hf download nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4 --revision 66c6adc4020179567074d0399cda2a4eeb2bb347 \
-    --local-dir ~/hf_models/nvidia--NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4
-  docker compose -f compose.yaml -f compose.transcribe.yaml up -d --build
-  ```
 - **Eigenes Erscheinungsbild** (Name, Farben, Logo): [`themen/`](themen/README.md).
 
 Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
@@ -102,7 +85,7 @@ Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
 | Umgebungswert | Vorgabe | Wirkung |
 |---|---|---|
 | `WEB_BIND`, `WEB_PORT` | `127.0.0.1`, `8030` | wo die Oberfläche erreichbar ist |
-| `VERSION` | `0.1.0` | welche Version der Images compose zieht |
+| `VERSION` | `0.2.0` | welche Version der Images compose zieht |
 | `HF_MODELS_DIR` | `$HOME/hf_models` | Modellspeicher |
 | `MODELL_SHA256` | die der getesteten Datei | Prüfsumme der Diarisierungs-`.nemo`; leer schaltet die Prüfung ab |
 | `MODELLE_GID` | `10001` | Gruppe, die den Modellspeicher lesen darf |
@@ -125,8 +108,7 @@ Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
   [SECURITY.md](SECURITY.md).
 - **Aufnahmen bleiben nicht liegen.** Der Server behält die Aufnahme als
   WAV, bis das Protokoll steht, spätestens `AUFBEWAHRUNG_H` Stunden. Texte
-  speichert er bei Weg A nicht (bei Weg B liegen sie bis dahin neben der
-  Aufnahme), Namen und das fertige Protokoll entstehen im Browser.
+  speichert er nicht, Namen und das fertige Protokoll entstehen im Browser.
   Eine Fußzeile mit Datenschutzhinweis sollte deshalb nicht sagen, die
   Verarbeitung laufe „auf diesem Rechner" — sie läuft auf dem Server.
 - **Der erste Aufruf lädt die Modelle** (rund 9 s), danach geht es sofort.
@@ -151,7 +133,6 @@ vollständige Liste steht in der SBOM jedes Images.
 |---|---|
 | [nvidia/Nemotron-3-Diarization](https://huggingface.co/nvidia/Nemotron-3-Diarization) | openmdw-1.1, auch kommerziell |
 | [Reson8/Rumble-2-Flash](https://huggingface.co/Reson8/Rumble-2-Flash) | apache-2.0 |
-| [nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4](https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Transcribe-30B-A4B-NVFP4) (Weg B) | openmdw-1.1, auch kommerziell |
 
 Zum Weiterentwickeln:
 
@@ -160,12 +141,17 @@ Zum Weiterentwickeln:
 - **Abhängigkeiten:** Jedes Python-Paket steht mit Prüfsumme in einer
   Lockdatei. `web/requirements.txt` erneuert Dependabot;
   `kombi/requirements.txt` gilt für amd64 und arm64 zugleich und wird von Hand
-  mit uv erzeugt, der Befehl steht in `kombi/requirements.in` (für Weg B
-  ebenso in `transcribe/requirements.in`).
+  mit uv erzeugt, der Befehl steht in `kombi/requirements.in`.
 - **Prüfen:** [`pruefung/sicherheit.py`](pruefung/sicherheit.py) gegen die
   laufende Oberfläche, bei jedem PR ohne GPU (`--ohne-modelle`), lokal mit
   Modellen. Die CI fährt dazu `ruff check .`, `shellcheck` auf die
-  Startskripte, `zizmor` auf die Workflows und `kubectl kustomize k8s`. Nach Änderungen am Code die Messungen aus [`eval/`](eval/README.md)
-  wiederholen; dieselben Zahlen heißen: nichts kaputt gemacht.
+  Startskripte, `zizmor` auf die Workflows und `kubectl kustomize k8s`. Nach
+  Änderungen am Code die Messungen aus [`eval/`](eval/README.md) wiederholen;
+  dieselben Zahlen heißen: nichts kaputt gemacht.
+- **Nemotron-3.5-Transcribe statt Diarisierung + Rumble:** ein einziges
+  Modell für Sprecher und Text, mit eigener Oberfläche daneben und
+  Vergleichsmessung, liegt auf dem Branch
+  [`nemotron-3.5-transcribe`](https://github.com/MvdB/southbyte-transkript/tree/nemotron-3.5-transcribe).
+  Es braucht rund 45 GB GPU-Speicher und ist deshalb nicht die Vorgabe.
 
 Built by [southbyte](https://southbyte.de).

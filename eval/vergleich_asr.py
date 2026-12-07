@@ -72,7 +72,7 @@ def main() -> int:
         td = time.perf_counter() - t0
         beitraege = []
         for s in d["segmente"]:
-            # Weg B bringt den Text mit der Zeitachse; dann nicht nachfragen.
+            # Bringt die Zeitachse den Text schon mit, nicht nachfragen.
             r = {"text": s["text"], "sprache": None} if s.get("text") else requests.post(
                 f"{args.web}/api/transkript", timeout=600,
                 data={"kennung": d["kennung"], "start": s["start"],

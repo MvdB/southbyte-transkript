@@ -17,22 +17,11 @@ updates:
     directory: /web
     schedule: {interval: weekly}
     cooldown: {default-days: 7}
-  # Das Kombi-Image bleibt unter Python 3.14: nemo_toolkit[asr] zieht
-  # nv-one-logger-pytorch-lightning-integration, das in allen Versionen
-  # Requires-Python <3.14 verlangt (Stand 06.12.2026). Seine Python-Pakete
+  # Das Kombi-Image steht auf Python 3.13, bis ein Umstieg mit neuem Lock und
+  # Messung durch ist (Python 3.14 laesst sich seit NeMo vom 06.12.2026
+  # aufloesen). Seine Python-Pakete
   # (kombi/requirements.txt) erneuert man von Hand mit uv, siehe README;
   # Sicherheitsmeldungen dazu kommen trotzdem ueber den Abhaengigkeitsgraphen.
-  # Weg B: das vLLM-Image. Ein neues braucht einen NeMo-Stand, dessen Plugin
-  # dazu passt; vor dem Mergen lokal bauen und eval/ wiederholen. Ab 0.34
-  # liefert das Plugin keine Zeitstempel (NeMo unterstuetzt bis 0.33.0,
-  # Stand 06.12.2026), deshalb dort gesperrt, bis NeMo nachzieht.
-  - package-ecosystem: docker
-    directory: /transcribe
-    schedule: {interval: weekly}
-    cooldown: {default-days: 7}
-    ignore:
-      - dependency-name: vllm/vllm-openai
-        versions: [">=0.34"]
   - package-ecosystem: docker
     directory: /kombi
     schedule: {interval: weekly}
