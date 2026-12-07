@@ -12,7 +12,7 @@ Zwei Szenen, zwei typische Faelle in Besprechungen:
 
 Synthetisch und sauber — eine Untergrenze des Fehlers, keine Feldmessung.
 
-    (cd ../../../southbyte-tts/serving && ./run_qwen3tts.sh)
+    (cd ../southbyte-tts/serving && ./run_qwen3tts.sh)
     python3 eval/gemischt/baue_gemischt.py
 """
 from __future__ import annotations

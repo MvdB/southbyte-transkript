@@ -1,13 +1,16 @@
 # Laeuft bei jedem PR und auf main. Ohne GPU: Lint, Manifeste, Workflows und
 # die Sicherheitspruefung der Oberflaeche gegen einen echten Container. Die
 # Pruefungen mit praeparierten Dateien brauchen Diarisierung und ASR und
-# laufen lokal (python3 pruefung/sicherheit.py, siehe README).
+# laufen lokal (python3 pruefung/sicherheit.py, siehe README). Dazu einmal
+# die Woche die Lockdateien gegen neue Luecken, auch ohne Aenderung.
 name: Pruefung
 
 on:
   pull_request:
   push:
     branches: [main]
+  schedule:
+    - cron: "17 5 * * 1"
 
 permissions: {}
 
@@ -42,3 +45,24 @@ jobs:
             transkript-web:pruefung
           for _ in $(seq 30); do curl -fs http://127.0.0.1:8030/api/thema >/dev/null && break; sleep 1; done
           python3 pruefung/sicherheit.py --ohne-modelle --container web-pruefung
+
+  abhaengigkeiten:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # Die Lockdateien der veroeffentlichten Images. Weg B baut lokal und
+      # bringt seine Pakete mit dem vLLM-Image mit, er bleibt hier aussen vor.
+      - name: Lockdateien auf behebbare Luecken pruefen
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          scan-type: fs
+          scan-ref: .
+          skip-dirs: transcribe,eval
+          scanners: vuln
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"

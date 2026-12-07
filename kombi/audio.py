@@ -36,6 +36,9 @@ from fastapi import HTTPException, UploadFile
 FORMATE = {"wav", "mp3", "flac", "ogg", "aac", "w64", "caf", "matroska,webm",
            "mov,mp4,m4a,3gp,3g2,mj2"}
 NUR_DATEIEN = ["-protocol_whitelist", "file"]
+# Schon ffprobe oeffnet nur Demuxer dieser Formate; alles andere scheitert, bevor
+# ein fremder Demuxer die Datei liest.
+DEMUXER = ",".join(sorted({f.split(",")[0] for f in FORMATE}))
 # Codec, wie ffprobe ihn meldet -> Decoder, die ffmpeg dafuer oeffnen darf.
 CODECS = {
     **{c: [c] for c in ("pcm_s16le", "pcm_s16be", "pcm_s24le", "pcm_s32le", "pcm_f32le",
@@ -68,7 +71,8 @@ def pruefe_audio(pfad: Path) -> list[str]:
     """Format, Codec und angegebene Dauer pruefen; liefert die Eingangsoptionen
     fuer ffmpeg."""
     try:
-        r = subprocess.run(["ffprobe", "-v", "error", *NUR_DATEIEN, "-show_entries",
+        r = subprocess.run(["ffprobe", "-v", "error", *NUR_DATEIEN,
+                            "-format_whitelist", DEMUXER, "-show_entries",
                             "format=format_name,duration:stream=codec_type,codec_name",
                             "-of", "json", str(pfad)],
                            capture_output=True, text=True, timeout=60)

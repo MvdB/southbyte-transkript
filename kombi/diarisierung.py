@@ -89,9 +89,13 @@ _rechnen = threading.Lock()
 
 @app.get("/health")
 def health() -> dict:
-    da = Path(MODELL).exists()
-    echt = da and pruefsumme_ok()
-    status = "ok" if echt else ("Pruefsumme falsch" if da else "Modell fehlt")
+    # Ohne Leserecht (MODELLE_GID nicht gesetzt) klar melden statt mit 500.
+    try:
+        da = Path(MODELL).exists()
+        echt = da and pruefsumme_ok()
+        status = "ok" if echt else ("Pruefsumme falsch" if da else "Modell fehlt")
+    except OSError:
+        echt, status = False, "Modell nicht lesbar"
     return {"status": status, "modell_vorhanden": echt, "geladen": _modell is not None}
 
 

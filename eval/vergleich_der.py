@@ -7,10 +7,12 @@ genau das, was das Produkt liefert, nicht ein Modellaufruf daneben.
 Die DER-Rechnung kommt aus NeMo (`score_labels_from_rttm_labels`, intern
 md-eval, der NIST-Standard). Eine eigene Implementierung wuerde am Ende sich
 selbst messen. Deshalb laeuft dieses Skript im Kombi-Container, der NeMo
-ohnehin mitbringt:
+ohnehin mitbringt, als eigener Container im compose-Netz (Befehl in
+eval/README.md):
 
-    docker exec transkript-kombi python3 /tmp/vergleich_der.py \
-      --manifest /tmp/daten/manifest.jsonl --dienst kombi=http://127.0.0.1:8020
+    docker run --rm --network southbyte-transkript_default ... \
+      --entrypoint python3 ghcr.io/mvdb/southbyte-transkript-kombi:<version> \
+      /eval/vergleich_der.py --manifest /daten/manifest.jsonl --dienst kombi=http://kombi:8020
 
 Zwei Strengegrade, weil die Zahl ohne diese Angabe nicht lesbar ist:
   streng   collar=0,00, Ueberlappung zaehlt mit

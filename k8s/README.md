@@ -10,7 +10,8 @@ einer ganzen GPU:
 
 Schlichte YAML-Dateien mit Kustomize, kein Helm: `kubectl apply -k k8s/`.
 Weg B (Nemotron-3.5-Transcribe allein) gibt es nur für compose: Er braucht
-eine ganze Blackwell-GPU und ein lokal gebautes Image.
+eine Blackwell-GPU mit rund 45 GB freiem Speicher (kein MIG-Häppchen) und ein
+lokal gebautes Image.
 
 | Datei | Inhalt |
 |---|---|
@@ -114,7 +115,7 @@ Einmalig befüllen über einen Hilfs-Pod, der den PVC beschreibbar einhängt
 ```bash
 kubectl apply -k k8s/
 kubectl -n transkript run befuellen --image=busybox --restart=Never \
-  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":10001,"seccompProfile":{"type":"RuntimeDefault"}},
+  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":10001,"fsGroup":10001,"seccompProfile":{"type":"RuntimeDefault"}},
   "volumes":[{"name":"m","persistentVolumeClaim":{"claimName":"transkript-modelle"}}],
   "containers":[{"name":"befuellen","image":"busybox","command":["sleep","3600"],
   "securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},
@@ -148,57 +149,28 @@ kubectl -n transkript set env deployment/transkript -c web THEME=hausthema
 
 ## Sicherheit ohne Anmeldung
 
-Wer im Netz ist, darf die Oberfläche nutzen — gewollt, aber nur in einem
-vertrauenswürdigen internen Netz. **Nicht direkt ins Internet:** Ist der Host
-von weiter her erreichbar, gehören eine Anmeldung und eine Grenze je Client
-davor (Beispiel auskommentiert in [`ingress.yaml`](ingress.yaml)). Innerhalb
-des Netzes zählt, dass niemand an die Aufnahme eines anderen kommt,
-präparierte Dateien nichts ausrichten und niemand den Dienst für alle
-lahmlegt:
+Das Sicherheitsmodell steht in [SECURITY.md](../SECURITY.md): keine Anmeldung,
+also nur in ein vertrauenswürdiges internes Netz, ins Internet nur mit
+Anmeldung und einer Grenze je Client davor (Beispiel auskommentiert in
+[`ingress.yaml`](ingress.yaml)). Unter Kubernetes kommt dazu:
 
-- **Keine Sitzungen, keine Cookies** — nichts, was man übernehmen könnte.
-- **Kennung als Schlüssel:** Jede Aufnahme bekommt 256 Bit Zufall. Nur der
-  hochladende Browser kennt sie, sie steht nur im Körper von POST-Anfragen
-  (nie in einer URL, also nie in einem Ingress-Protokoll) und verschwindet
-  mit der Aufnahme, sobald das Protokoll steht.
-- **Nichts Dauerhaftes:** Aufnahmen liegen nur im Pod (`emptyDir`), als
-  WAV-Fassung, werden nach dem Protokoll gelöscht, spätestens nach
-  `AUFBEWAHRUNG_H` Stunden; ein Neustart nimmt alles mit. Die Texte der
-  Beiträge gibt der Server an den Browser weiter, ohne sie zu speichern.
-  Namen und das fertige Protokoll entstehen im Browser.
-- **Präparierte Dateien:** Nur Audio- und Videocontainer mit einem Audio-Codec
-  von einer festen Liste kommen bis ffmpeg, und ffmpeg darf nur deren Decoder
-  öffnen; Playlists und Listenformate, die weitere Dateien oder Adressen
-  nachladen, werden vorher abgewiesen. ffmpeg darf nur lokale Dateien lesen, jeder Aufruf
-  hat eine Zeitgrenze. Die Dauer ist begrenzt (`MAX_DAUER_S`, 4 h), vorab
-  und hart beim Umwandeln: Stille packt sich auf fast nichts zusammen, 10 h
-  passen in 6,8 MB. Der Dateiname aus dem Browser wird nie als Pfad benutzt.
-- **Browser:** strenge Content-Security-Policy (nur eigene Skripte, kein
-  Inline-Code, kein Einbetten in fremde Seiten), Texte aus dem Modell werden
-  nie als HTML gelesen.
-- **Grenzen:** 200 MB je Upload, 64 KB für jeden anderen POST, beides
-  geprüft, bevor gelesen wird; ein Upload, der 60 s stockt, wird beendet.
-  2 GB für alle gleichzeitig liegenden Aufnahmen, vorgemerkt vor dem Lesen,
-  drei Diarisierungen und vier Transkript-Anfragen zugleich (`GLEICHZEITIG`,
-  `GLEICHZEITIG_TEXT`); darüber freundlich 503 statt eines geräumten Pods.
-  Zeitfenster müssen in der Aufnahme liegen, die ASR bekommt nur das Fenster
-  eines Beitrags, und wer auflegt, gibt seinen Platz frei.
-- **Auskunft:** Fehlermeldungen nennen weder Pfade noch interne Adressen,
-  `/health` nur den Zustand.
+- **Nichts Dauerhaftes:** Aufnahmen liegen nur im Pod (`emptyDir`), ein
+  Neustart nimmt alles mit.
+- **Kennung nie in einer URL,** also auch nie in einem Ingress-Protokoll.
 - **Pod:** beide Container ohne root, ohne Capabilities, mit seccomp und nur
   lesbarem Dateisystem; beschreibbar sind nur begrenzte `emptyDir`-Volumes,
   nicht die Platte des Knotens. Der Namespace erzwingt das Profil
   `restricted`, die NetworkPolicy lässt nichts hinaus.
 
-Prüfen lässt sich das gegen die laufende Installation:
+Prüfen lässt sich das gegen die laufende Installation über eine
+Portweiterleitung (das Prüfskript spricht nur HTTP):
 
 ```bash
-python3 pruefung/sicherheit.py --url https://transkript.example.invalid
+kubectl -n transkript port-forward svc/transkript 8030:80 &
+python3 pruefung/sicherheit.py --url http://127.0.0.1:8030
 ```
 
-Exitcode = Zahl der Fehler. Lokal zusätzlich mit
-`--container transkript-kombi --container transkript-web` (prüft im Container,
-dass nichts als root läuft und kein Dateiname als Pfad durchschlug).
+Exitcode = Zahl der Fehler.
 
 ## Worauf man achten muss
 

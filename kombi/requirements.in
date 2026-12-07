@@ -11,7 +11,7 @@ torch==2.15.0
 # Diarisierung. NeMo aus dem Hauptzweig, weil das Release 3.0.0
 # Nemotron-3-Diarization nicht laedt; als Archiv eines festen Commits, damit es
 # eine Pruefsumme bekommt.
-nemo_toolkit[asr] @ https://github.com/NVIDIA-NeMo/Speech/archive/cf724ac337d1ebc7d0dda1e23fb80916f52927a5.tar.gz
+nemo_toolkit[asr] @ https://github.com/NVIDIA-NeMo/Speech/archive/a12deb916b25e87ab957e2fbfcff79d9664009e1.tar.gz
 # Rumble-2-Flash braucht mindestens 5.21.
 transformers==5.26.0
 fastapi

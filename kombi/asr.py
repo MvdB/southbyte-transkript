@@ -139,9 +139,13 @@ def frage(wav: bytes, sprache: str | None) -> tuple[str, str | None]:
 
 @app.get("/health")
 def health() -> dict:
-    da = (Path(RUMBLE_MODELL) / "config.json").exists()
-    return {"status": "ok" if da else "Modell fehlt", "modell_vorhanden": da,
-            "geladen": _tf is not None}
+    # Ohne Leserecht (MODELLE_GID nicht gesetzt) klar melden statt mit 500.
+    try:
+        da = (Path(RUMBLE_MODELL) / "config.json").exists()
+        status = "ok" if da else "Modell fehlt"
+    except OSError:
+        da, status = False, "Modell nicht lesbar"
+    return {"status": status, "modell_vorhanden": da, "geladen": _tf is not None}
 
 
 # Synchron, im Threadpool: ffmpeg und das Modell blockieren dann nur ihren
