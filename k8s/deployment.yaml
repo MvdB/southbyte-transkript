@@ -38,6 +38,14 @@ spec:
           env:
             # Laengste Aufnahme (4 h); dieselbe Zahl wie beim Container web.
             - {name: MAX_DAUER_S, value: "14400"}
+            # Fehlende Modelle beim ersten Start selbst in den PVC laden
+            # (getestete Revisionen); danach findet er sie dort vor.
+            - {name: MODELLE_LADEN, value: "1"}
+            # Optional ein Hugging-Face-Token aus dem Secret transkript-hf;
+            # die Modelle sind frei, ohne Secret geht es anonym.
+            - name: HF_TOKEN
+              valueFrom:
+                secretKeyRef: {name: transkript-hf, key: token, optional: true}
           # Gemessen 06.12.2026 (GPU-Speicher): Rumble bis 3,2 GB, Diarisierung
           # 2,4 GB bei 44 min und 5,1 GB bei 2 h Audio, dazu ~1 GB CUDA-Grundlast.
           # Fuer 4 h am Stueck rund 14 GB GPU-Speicher einplanen.
@@ -71,6 +79,12 @@ spec:
             initialDelaySeconds: 20
             periodSeconds: 15
             timeoutSeconds: 10
+          # Beim ersten Start laedt der Container rund 1,2 GB, bevor ein Dienst
+          # hoert; bis dahin prueft Kubernetes nichts anderes (30 min Zeit).
+          startupProbe:
+            tcpSocket: {port: 8020}
+            periodSeconds: 10
+            failureThreshold: 180
           livenessProbe:
             tcpSocket: {port: 8020}
             initialDelaySeconds: 60
@@ -80,7 +94,8 @@ spec:
             capabilities: {drop: ["ALL"]}
             readOnlyRootFilesystem: true
           volumeMounts:
-            - {name: modelle, mountPath: /modelle, readOnly: true}
+            # Beschreibbar, damit der erste Start die Modelle hineinladen kann.
+            - {name: modelle, mountPath: /modelle}
             # NeMo nutzt Shared Memory; compose setzt dafuer shm_size.
             - {name: shm, mountPath: /dev/shm}
             # Caches von torch, Triton und NeMo; das Dateisystem des Images
@@ -139,7 +154,6 @@ spec:
         - name: modelle
           persistentVolumeClaim:
             claimName: transkript-modelle
-            readOnly: true
         - name: shm
           emptyDir: {medium: Memory, sizeLimit: 2Gi}
         - name: ablage

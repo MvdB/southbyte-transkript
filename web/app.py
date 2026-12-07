@@ -141,7 +141,7 @@ def zusammenfuegen(segmente: list[dict]) -> list[dict]:
             else:
                 vor["abschnitte"].append([s["start"], s["ende"]])
             vor["ende"] = max(vor["ende"], s["ende"])
-            # Weg B liefert den Text gleich mit, Weg A erst je Beitrag.
+            # Ein Modelldienst darf den Text gleich mitliefern; sonst kommt er je Beitrag.
             text = " ".join(t for t in (vor.get("text"), s.get("text")) if t)
             if text:
                 vor["text"] = text
@@ -252,6 +252,11 @@ class Schutz:
                     kopf.setdefault(k, v)
                 if pfad.startswith("/api/") or pfad == "/health":
                     kopf["Cache-Control"] = "no-store"
+                else:
+                    # Seite, Skripte, Thema: jedes Mal kurz nachfragen (ETag,
+                    # sonst 304). Ohne das behaelt der Browser nach einem Update
+                    # stundenlang das alte Skript.
+                    kopf.setdefault("Cache-Control", "no-cache")
             await send(nachricht)
 
         if scope["method"] != "POST":
@@ -335,6 +340,14 @@ def platz_vormerken(mb: float):
         _vorgemerkt_mb -= mb
 
 
+def stand() -> str:
+    """Version und Commit (sieben Stellen) des Images, fuer die Fusszeile: auf
+    einer fremden Maschine die erste Frage, wenn etwas nicht stimmt."""
+    version = os.environ.get("TRANSKRIPT_VERSION", "").strip() or "lokal"
+    commit = os.environ.get("TRANSKRIPT_COMMIT", "").strip()
+    return f"{version} · {commit[:7]}" if commit else version
+
+
 def thema() -> dict:
     pfad = themenordner() / f"{THEME}.json"
     if not pfad.exists():
@@ -344,6 +357,7 @@ def thema() -> dict:
     # stuende in der Datei eine Zahl, die der Betrieb still veraendert.
     t["fusszeile"] = (t.get("fusszeile") or "").replace(
         "{aufbewahrung}", f"{AUFBEWAHRUNG_H:g}")
+    t["stand"] = stand()
     return t
 
 

@@ -3,6 +3,9 @@
 # Kubernetes (oder compose) neu, statt dass ein halber Dienst weiterlaeuft.
 set -uo pipefail
 cd /opt/dienste || exit 1
+# Mit MODELLE_LADEN=1 holt der Container fehlende Modelle selbst, vor dem Start
+# der Dienste; scheitert das, endet er mit Klartext im Protokoll.
+python3 modelle.py || exit 1
 PORT=8020 python3 diarisierung.py &
 PORT=8021 python3 asr.py &
 wait -n

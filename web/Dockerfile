@@ -23,6 +23,12 @@ RUN pip install --no-cache-dir --require-hashes --only-binary :all: -r /tmp/requ
  && pip uninstall -y -q pip \
  && rm -rf "$(python3 -c 'import ensurepip, pathlib; print(pathlib.Path(ensurepip.__file__).parent)')" /tmp/requirements.txt
 
+# Welcher Stand laeuft: images.yml reicht Version und Commit hinein, die
+# Fusszeile zeigt beides. Von Hand gebaut steht dort "lokal".
+ARG VERSION=lokal
+ARG COMMIT=
+ENV TRANSKRIPT_VERSION=${VERSION} TRANSKRIPT_COMMIT=${COMMIT}
+
 COPY app.py /opt/web/app.py
 COPY statisch /opt/web/statisch
 COPY themes /opt/web/themes

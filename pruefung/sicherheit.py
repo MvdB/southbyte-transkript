@@ -301,7 +301,7 @@ def browser_und_container(container: list[str]) -> None:
     # dieser angreifbar.
     audio = (WURZEL / "kombi" / "audio.py").read_text(encoding="utf-8")
     pruefe("Audiopruefung kennt eine Dauergrenze", "MAX_DAUER_S" in audio and '"-t"' in audio)
-    vorbei = [d.name for d in [*(WURZEL / "kombi").glob("*.py"), *(WURZEL / "transcribe").glob("*.py")]
+    vorbei = [d.name for d in (WURZEL / "kombi").glob("*.py")
               if d.name != "audio.py"
               and re.search(r"import subprocess|[\"']ff(mpeg|probe)[\"']", d.read_text(encoding="utf-8"))]
     pruefe("kein Dienst ruft ffmpeg an der Audiopruefung vorbei auf", not vorbei, ", ".join(vorbei))

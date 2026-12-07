@@ -9,9 +9,6 @@ einer ganzen GPU:
 | `web` | `southbyte-transkript-web` | keine | Oberfläche (Port 8030), spricht die Modelle über `localhost` an |
 
 Schlichte YAML-Dateien mit Kustomize, kein Helm: `kubectl apply -k k8s/`.
-Weg B (Nemotron-3.5-Transcribe allein) gibt es nur für compose: Er braucht
-eine Blackwell-GPU mit rund 45 GB freiem Speicher (kein MIG-Häppchen) und ein
-lokal gebautes Image.
 
 | Datei | Inhalt |
 |---|---|
@@ -20,7 +17,7 @@ lokal gebautes Image.
 | `deployment.yaml` | der Pod: zwei Container, ohne root, nur lesbares Dateisystem |
 | `service.yaml` | nur Port 8030 der Oberfläche |
 | `ingress.yaml` | Zugang aus dem Netz — **Hostname und TLS-Secret eintragen** |
-| `networkpolicy.yaml` | rein nur auf 8030, raus gar nichts |
+| `networkpolicy.yaml` | rein nur auf 8030, raus nur DNS und HTTPS (für das Laden der Modelle) |
 | `modelle-pvc.yaml` | Modellspeicher |
 | `signaturpruefung.yaml` | optional, nicht in Kustomize: Kyverno-Regel, die nur signierte Images zulässt |
 
@@ -62,7 +59,7 @@ Schlüssellos: geprüft wird, dass genau dieser Workflow in genau diesem
 Repository das Image gebaut hat.
 
 ```bash
-cosign verify ghcr.io/mvdb/southbyte-transkript-kombi:0.1.0 \
+cosign verify ghcr.io/mvdb/southbyte-transkript-kombi:0.2.0 \
   --certificate-identity-regexp '^https://github\.com/MvdB/southbyte-transkript/\.github/workflows/images\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -84,10 +81,10 @@ Ohne Neubau, der Digest bleibt gleich. `cosign copy` nimmt die Signaturen mit,
 `skopeo copy --all` nicht:
 
 ```bash
-cosign copy ghcr.io/mvdb/southbyte-transkript-kombi:0.1.0 \
-  <registry>/southbyte/southbyte-transkript-kombi:0.1.0
-cosign copy ghcr.io/mvdb/southbyte-transkript-web:0.1.0 \
-  <registry>/southbyte/southbyte-transkript-web:0.1.0
+cosign copy ghcr.io/mvdb/southbyte-transkript-kombi:0.2.0 \
+  <registry>/southbyte/southbyte-transkript-kombi:0.2.0
+cosign copy ghcr.io/mvdb/southbyte-transkript-web:0.2.0 \
+  <registry>/southbyte/southbyte-transkript-web:0.2.0
 ```
 
 Danach in `kustomization.yaml` unter `images:` den `newName` auf die eigene
@@ -99,38 +96,29 @@ kubectl -n transkript create secret docker-registry transkript-registry \
   --docker-server=<registry> --docker-username=<name> --docker-password=<token>
 ```
 
-## Modelle in den Speicher
+## Modelle
 
-Die Modelle stecken nicht im Image. Der PVC `transkript-modelle` muss diese
-Ordner enthalten:
-
-```
-nvidia--Nemotron-3-Diarization/Nemotron-3-Diarization.nemo
-Reson8--Rumble-2-Flash/
-```
-
-Einmalig befüllen über einen Hilfs-Pod, der den PVC beschreibbar einhängt
-(die NetworkPolicy betrifft nur den Transkript-Pod, nicht diesen):
+Die Modelle stecken nicht im Image. Beim ersten Start lädt der
+Modellcontainer sie selbst in den PVC `transkript-modelle` (rund 1,2 GB, die
+getesteten Revisionen, die Diarisierung prüft danach ihre Prüfsumme); bei
+jedem weiteren Start findet er sie dort vor. Ein Hugging-Face-Token ist nicht
+nötig, wird aber benutzt, wenn es ihn gibt:
 
 ```bash
-kubectl apply -k k8s/
-kubectl -n transkript run befuellen --image=busybox --restart=Never \
-  --overrides='{"spec":{"securityContext":{"runAsNonRoot":true,"runAsUser":10001,"fsGroup":10001,"seccompProfile":{"type":"RuntimeDefault"}},
-  "volumes":[{"name":"m","persistentVolumeClaim":{"claimName":"transkript-modelle"}}],
-  "containers":[{"name":"befuellen","image":"busybox","command":["sleep","3600"],
-  "securityContext":{"allowPrivilegeEscalation":false,"capabilities":{"drop":["ALL"]}},
-  "volumeMounts":[{"name":"m","mountPath":"/modelle"}]}]}}'
-kubectl -n transkript cp ~/hf_models/nvidia--Nemotron-3-Diarization befuellen:/modelle/
-kubectl -n transkript cp ~/hf_models/Reson8--Rumble-2-Flash befuellen:/modelle/
-kubectl -n transkript delete pod befuellen
-kubectl -n transkript rollout restart deployment/transkript
+kubectl -n transkript create secret generic transkript-hf --from-literal=token=<hf-token>
 ```
 
-Der Hilfs-Pod erfüllt das Profil `restricted` des Namespace. Liegt der
-Modellspeicher im Cluster schon auf einem Volume (NFS o. ä.), das statt des
-PVC im Deployment eintragen. Die Modelle in den Revisionen aus dem README
-herunterladen: Die Diarisierung prüft die Prüfsumme ihrer `.nemo`-Datei, und
-bei einer anderen Datei wird der Pod nicht bereit (`MODELL_SHA256`).
+Dafür lässt die NetworkPolicy DNS und HTTPS hinaus. Liegen die Modelle im PVC,
+lässt sich das wieder ganz sperren:
+
+```bash
+kubectl -n transkript patch networkpolicy transkript --type=json \
+  -p '[{"op":"replace","path":"/spec/egress","value":[]}]'
+```
+
+Liegt der Modellspeicher im Cluster schon auf einem Volume (NFS o. ä.), das
+statt des PVC im Deployment eintragen; findet der Container die Modelle dort,
+lädt er nichts.
 
 ## Eigenes Erscheinungsbild
 
@@ -160,7 +148,8 @@ Anmeldung und einer Grenze je Client davor (Beispiel auskommentiert in
 - **Pod:** beide Container ohne root, ohne Capabilities, mit seccomp und nur
   lesbarem Dateisystem; beschreibbar sind nur begrenzte `emptyDir`-Volumes,
   nicht die Platte des Knotens. Der Namespace erzwingt das Profil
-  `restricted`, die NetworkPolicy lässt nichts hinaus.
+  `restricted`, die NetworkPolicy lässt nur DNS und HTTPS hinaus (für das
+  Laden der Modelle; danach ganz sperrbar, siehe oben).
 
 Prüfen lässt sich das gegen die laufende Installation über eine
 Portweiterleitung (das Prüfskript spricht nur HTTP):
@@ -178,7 +167,7 @@ Exitcode = Zahl der Fehler.
   Modelle rechnen eine nach der anderen, die Plätze oben sind schnell belegt,
   dann bekommen andere 503. Gegen absichtliche Last hilft nur, was vor dem
   Ingress steht: Anmeldung und eine Grenze je Client.
-- **Erster Aufruf lädt die Modelle** (rund 9 s), danach rund 0,3 s je Beitrag
+- **Erster Aufruf lädt die Modelle** (rund 9 s), danach rund 0,4 s je Beitrag
   (gemessen an einer echten 30-min-Aufnahme, siehe `eval/`).
 - **Sprache:** `SPRACHEN_ERLAUBT=de,en` ist gesetzt; erkennt Rumble etwas
   anderes, läuft der Beitrag mit der Sprache des Sprechers noch einmal.

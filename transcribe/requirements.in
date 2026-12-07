@@ -1,7 +1,0 @@
-# Was Weg B zum vLLM-Image hinzufuegt: NeMo Speech fuer das Plugin nemo_speechlm
-# und die Zeitstempel-Middleware. requirements.txt nennt nur die Pakete, die
-# dazukommen oder sich aendern, jedes mit Pruefsumme; alles andere bleibt, wie es
-# im per Digest festgelegten vLLM-Image steckt. Erzeugt mit uv gegen die
-# Paketliste des Images als Festlegung, dann auf die Unterschiede gekuerzt.
-nemo_toolkit[asr] @ https://github.com/NVIDIA-NeMo/Speech/archive/a12deb916b.tar.gz
-peft

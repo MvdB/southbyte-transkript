@@ -41,7 +41,7 @@ RUN python3 -c "import torch; assert torch.version.cuda, 'torch ohne CUDA'; prin
  && python3 -c "from nemo.collections.asr.models import SortformerEncLabelModel; print('diarisierung ok')" \
  && python3 -c "from transformers import AutoModelForMultimodalLM; import transformers; print('rumble ok', transformers.__version__)"
 
-COPY audio.py diarisierung.py asr.py /opt/dienste/
+COPY audio.py diarisierung.py asr.py modelle.py /opt/dienste/
 COPY start.sh /opt/start.sh
 
 # Ohne root. NeMo, torch und transformers legen Caches unter $HOME an.

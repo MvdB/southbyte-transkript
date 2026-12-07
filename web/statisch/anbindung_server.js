@@ -11,7 +11,7 @@ const ANBINDUNG = {
     return (await fetch("/api/thema")).json();
   },
 
-  /* Gibt die Zeitachse zurueck, bei Weg B samt Text. */
+  /* Gibt die Zeitachse zurueck, falls der Modelldienst ihn mitliefert samt Text. */
   async diarisieren(datei) {
     const koerper = new FormData();
     koerper.append("datei", datei);
