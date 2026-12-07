@@ -69,6 +69,12 @@ def main() -> int:
 
     dienste = dict(d.split("=", 1) for d in a.dienst)
     szenen = [json.loads(z) for z in a.manifest.read_text().splitlines() if z.strip()]
+    # Relative Pfade im Manifest gelten relativ zu seinem Ordner.
+    basis = a.manifest.resolve().parent
+    for s in szenen:
+        for k in ("audio_filepath", "rttm_filepath"):
+            if s.get(k) and not Path(s[k]).is_absolute():
+                s[k] = str(basis / s[k])
     bericht: dict = {"dienste": dienste, "szenen": {}}
 
     for s in szenen:
