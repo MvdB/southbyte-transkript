@@ -16,17 +16,15 @@ messen. Deshalb läuft das Skript in einem Container aus dem Kombi-Image, das
 NeMo mitbringt, und fragt den laufenden Dienst über das compose-Netz:
 
 ```bash
-T=$(realpath ../southbyte-tts/testset/diarisierung)
-sed 's#"[^"]*/testset/diarisierung/#"/daten/#g' "$T/manifest.jsonl" > /tmp/manifest.jsonl
 docker run --rm --network southbyte-transkript_default --user "$(id -u)" -e HOME=/tmp \
-  -v "$PWD/eval:/eval:ro" -v "$T:/daten:ro" -v /tmp/manifest.jsonl:/manifest.jsonl:ro \
+  -v "$PWD/eval:/eval:ro" -v "$PWD/../southbyte-tts/testset/diarisierung:/daten:ro" \
   -v "$PWD/eval/ergebnisse:/raus" \
   --entrypoint python3 ghcr.io/mvdb/southbyte-transkript-kombi:0.2.0 \
-  /eval/vergleich_der.py --manifest /manifest.jsonl \
+  /eval/vergleich_der.py --manifest /daten/manifest.jsonl \
   --dienst kombi=http://kombi:8020 --ziel /raus/<datum>_der_kombi.json
 ```
 
-`sed` biegt die Pfade im Manifest auf `/daten` um. Zwei Strengegrade,
+Die Pfade im Manifest gelten relativ zu seinem Ordner. Zwei Strengegrade,
 weil die Zahl ohne diese Angabe nicht lesbar ist:
 
 - **streng:** collar 0,00, Überlappung zählt mit. So bewertet NVIDIA selbst.
