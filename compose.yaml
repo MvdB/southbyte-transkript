@@ -103,6 +103,9 @@ services:
       - ${HF_MODELS_DIR:-${HOME}/hf_models}:/modelle:ro
     environment:
       <<: *dauer
+      # Pruefsumme der Diarisierungs-.nemo; gesetzt, aber leer schaltet die
+      # Pruefung ab.
+      MODELL_SHA256: ${MODELL_SHA256-867c53f552998f772e5b5e5c082962ae85ee7ca5669c2bc17d7f615133d4e96d}
 
 volumes:
   aufnahmen:

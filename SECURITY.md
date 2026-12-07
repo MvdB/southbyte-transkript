@@ -25,13 +25,19 @@ Geschützt werden die einzelne Aufnahme und die Verfügbarkeit:
   Zufall), die nur der hochladende Browser kennt. Keine Sitzungen, keine
   Cookies.
 - **Was der Server behält:** die Aufnahme als WAV-Fassung, bis das Protokoll
-  steht, spätestens bis `AUFBEWAHRUNG_H`; nur zur Laufzeit, im Pod bzw. im
-  Volume der Oberfläche. Die Texte der Beiträge erzeugt der Server und gibt
-  sie an den Browser weiter, gespeichert werden sie nicht. Sprechernamen und
-  das fertige Protokoll entstehen im Browser und erreichen den Server nie.
-- **Präparierte Dateien:** Vor ffmpeg prüft der Dienst gegen eine feste
-  Liste von Formaten und Audio-Codecs; ffmpeg darf nur deren Decoder öffnen,
-  dekodiert keine Videospur und liest nur lokale Dateien. Die Dauer ist begrenzt
+  steht, spätestens bis `AUFBEWAHRUNG_H`. Unter Kubernetes liegt sie nur im Pod
+  (`emptyDir`), unter compose im Volume `aufnahmen`, das einen Neustart
+  übersteht; Abgelaufenes räumt der Dienst beim Start und alle 15 min weg,
+  `docker compose down -v` sofort. Die Texte der Beiträge erzeugt der Server
+  bei Weg A und gibt sie an den Browser weiter, ohne sie zu speichern; bei
+  Weg B kommen sie mit der Zeitachse und liegen bis zum Löschen neben der
+  Aufnahme. Sprechernamen und das fertige Protokoll entstehen im Browser und
+  erreichen den Server nie.
+- **Präparierte Dateien:** ffprobe liest die Datei zuerst, nur als lokale
+  Datei, nur mit den Demuxern einer festen Formatliste und mit Zeitgrenze.
+  An ffmpeg geht sie nur, wenn ihre erste Tonspur einen Codec von einer festen
+  Liste hat; ffmpeg darf nur deren Decoder öffnen und dekodiert keine
+  Videospur. Die Dauer ist begrenzt
   (`MAX_DAUER_S`, Vorgabe 4 h), vorab und noch einmal hart beim Umwandeln,
   denn Stille packt sich auf fast nichts zusammen (10 h in 6,8 MB).
   Dateinamen vom Client werden nie verwendet.

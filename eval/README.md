@@ -4,8 +4,8 @@ Hier liegt, womit die Zahlen im README belegt sind. Beide Skripte fragen die
 **laufenden Dienste** über HTTP, bewerten also genau das, was das Produkt
 ausliefert, nicht einen Modellaufruf daneben.
 
-Alle Ergebnisse vom 06.12.2026, gemessen mit dem Kombi-Image auf arm64
-(DGX Spark) über compose.
+Alle Ergebnisse vom 06.12.2026, gemessen auf arm64 (DGX Spark) über compose,
+Weg A mit dem Kombi-Image, Weg B mit dem lokal gebauten Transcribe-Image.
 
 ## Diarisierung: `vergleich_der.py`
 
@@ -16,14 +16,17 @@ messen. Deshalb läuft das Skript in einem Container aus dem Kombi-Image, das
 NeMo mitbringt, und fragt den laufenden Dienst über das compose-Netz:
 
 ```bash
+T=$(realpath ../southbyte-tts/testset/diarisierung)
+sed 's#"[^"]*/testset/diarisierung/#"/daten/#g' "$T/manifest.jsonl" > /tmp/manifest.jsonl
 docker run --rm --network southbyte-transkript_default --user "$(id -u)" -e HOME=/tmp \
-  -v "$PWD/eval:/eval:ro" -v <testset-verzeichnis>:/daten:ro -v "$PWD/eval/ergebnisse:/raus" \
+  -v "$PWD/eval:/eval:ro" -v "$T:/daten:ro" -v /tmp/manifest.jsonl:/manifest.jsonl:ro \
+  -v "$PWD/eval/ergebnisse:/raus" \
   --entrypoint python3 ghcr.io/mvdb/southbyte-transkript-kombi:0.1.0 \
-  /eval/vergleich_der.py --manifest /daten/manifest.jsonl \
+  /eval/vergleich_der.py --manifest /manifest.jsonl \
   --dienst kombi=http://kombi:8020 --ziel /raus/<datum>_der_kombi.json
 ```
 
-Die Pfade im Manifest müssen auf `/daten` zeigen. Zwei Strengegrade,
+`sed` biegt die Pfade im Manifest auf `/daten` um. Zwei Strengegrade,
 weil die Zahl ohne diese Angabe nicht lesbar ist:
 
 - **streng:** collar 0,00, Überlappung zählt mit. So bewertet NVIDIA selbst.
@@ -138,7 +141,8 @@ fehlerfrei, die Werte streuen. Der Fenster-Weg hat dieses Problem nicht, verlier
 aber wie Weg A den Zusammenhang bei sehr kurzen Beiträgen.
 
 Weg A bleibt die Vorgabe: Zeitachse nach Sekunden statt Minuten, Sprache je
-Beitrag, kein Text beim falschen Sprecher, Aufnahmen bis 4 h statt 1 h, und er
+Beitrag, keine Sätze, die eine Wortausrichtung zum falschen Sprecher oder
+doppelt setzt, Aufnahmen bis 4 h statt 1 h, und er
 passt auf ein kleines GPU-Häppchen.
 
 Auf vLLM 0.34.0 läuft das Modell ebenfalls, dort aber ohne Zeitstempel: das

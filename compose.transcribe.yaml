@@ -49,7 +49,11 @@ services:
       retries: 3
       start_period: 10m
 
+  # Die Oberflaeche baut fuer Weg B lokal, unter eigenem Namen: so landet kein
+  # selbst gebautes Image unter dem Namen des signierten.
   web:
+    build: ./web
+    image: southbyte-transkript-web:lokal
     environment:
       DIARISIERUNG_URL: http://transcribe:8020
       ASR_URL: http://transcribe:8020
