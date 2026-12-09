@@ -104,6 +104,23 @@ misst das nur Laufzeit und Robustheit, keine Genauigkeit.
 | Text | 100 s für alle Beiträge, 0,37 s je Beitrag; 0 Fehler, 11 Beiträge leer |
 | Sprache | 261 Deutsch, 8 Fehlgriffe (Niederländisch, Dänisch, Slowenisch, Ungarisch); mit `SPRACHEN_ERLAUBT=de,en` würden sie verworfen und mit der Sprache des Sprechers neu geschrieben |
 
+## Anbindung: `anbindung/`
+
+Open WebUI mit southbyte-transkript als Transkriptionsdienst, als Teststapel
+und Prüfung ohne Chatmodell (Aufruf im Kopf von
+[`anbindung/compose.yaml`](anbindung/compose.yaml)). Am 09.12.2026 mit Open
+WebUI 0.13.5 und 0.14.0:
+
+| | |
+|---|---|
+| Besprechung mit vier Stimmen, angehängt | Zeit und drei erkannte Sprecher im Dateiinhalt, 1,8 s |
+| Diktat, ein Sprecher | reiner Text ohne Sprechermarke |
+| 30-min-Folge, 28,7 MB | eine Anfrage, 269 Beiträge in 94 s (0.13.5) und 96 s (0.14.0) |
+
+Über `/v1/audio/transcriptions` kommen auf den vier deutschen Szenen und
+einer Ein-Sprecher-Aufnahme mit langen Pausen dieselben Beiträge, Sprecher und
+Texte heraus wie über die Oberfläche; DER und WER gelten also unverändert.
+
 ## Was die Zahlen nicht sagen
 
 Alle Szenen mit Referenz sind **synthetisch** und kurz: vier deutsche, zwei

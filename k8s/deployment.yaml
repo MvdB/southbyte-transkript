@@ -127,6 +127,12 @@ spec:
             # sofort 503, bevor ein Upload gelesen wird.
             - {name: GLEICHZEITIG, value: "3"}
             - {name: GLEICHZEITIG_TEXT, value: "4"}
+            # Schaltet /v1/audio/transcriptions ein (Open WebUI, MCP-Server,
+            # siehe docs/anbindung.md). Ohne das Secret gibt es die Tuer nicht.
+            - name: API_SCHLUESSEL
+              valueFrom:
+                secretKeyRef: {name: transkript-api, key: schluessel, optional: true}
+            - {name: GLEICHZEITIG_API, value: "2"}
           resources:
             requests: {cpu: 100m, memory: 128Mi, ephemeral-storage: 1Gi}
             # /ablage (5Gi) und /tmp (1Gi), dazu Protokolle.

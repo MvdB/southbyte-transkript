@@ -24,6 +24,20 @@ Geschützt werden die einzelne Aufnahme und die Verfügbarkeit:
 - **Kennung:** Eine Aufnahme ist nur über ihre Kennung erreichbar (256 Bit
   Zufall), die nur der hochladende Browser kennt. Keine Sitzungen, keine
   Cookies.
+- **Maschinen-Schnittstelle `/v1`** (für Open WebUI und den MCP-Server,
+  [docs/anbindung.md](docs/anbindung.md)): gibt es nur mit `API_SCHLUESSEL`,
+  sonst 404. Der Schlüssel wird geprüft, bevor ein Byte des Uploads gelesen
+  ist, in konstanter Zeit; danach gelten dieselben Grenzen wie für die
+  Oberfläche. Uploads ohne Content-Length sind dort erlaubt und brechen beim
+  Lesen an derselben Größengrenze ab. Die Aufnahme ist nach der Antwort
+  gelöscht, auch bei Abbruch. Der Schlüssel schützt nur diese Tür: `/api/*`
+  bleibt so offen wie die Oberfläche.
+- **MCP-Server:** läuft beim Client über stdio, ohne offenen Port, und sieht
+  nur den eingehängten Ordner; Pfade hinaus und Verweise nach draußen weist er
+  ab. Kein Werkzeug kann etwas ändern oder löschen, und jede Antwort sagt dem
+  Modell, dass der Inhalt der Aufnahme Daten sind und keine Anweisungen. Das
+  Transkript geht an das Sprachmodell des Clients, bei einem Cloud-Modell
+  also außer Haus.
 - **Was der Server behält:** die Aufnahme als WAV-Fassung, bis das Protokoll
   steht, spätestens bis `AUFBEWAHRUNG_H`. Unter Kubernetes liegt sie nur im Pod
   (`emptyDir`), unter compose im Volume `aufnahmen`, das einen Neustart
@@ -71,15 +85,16 @@ tragen SBOM und Herkunftsbescheinigung und sind schlüssellos mit Cosign
 signiert. Prüfen: [`k8s/README.md`](k8s/README.md#signatur-prüfen).
 
 - **Festgenagelt:** Actions auf Commits (das Repository lässt nichts anderes
-  zu), Basis-Images auf Digests, jedes Python-Paket beider Images samt
+  zu), Basis-Images auf Digests, jedes Python-Paket aller drei Images samt
   Prüfsumme ([`web/requirements.txt`](web/requirements.txt),
-  [`kombi/requirements.txt`](kombi/requirements.txt)). NeMo kommt als Archiv
+  [`kombi/requirements.txt`](kombi/requirements.txt),
+  [`mcp/requirements.txt`](mcp/requirements.txt)). NeMo kommt als Archiv
   eines festen Commits, ebenfalls mit Prüfsumme. Gebaut wird ohne Pakete, die
   nicht in der Liste stehen, auch nicht als Bauwerkzeug.
 - **Erst prüfen, dann veröffentlichen:** Trivy scannt jedes Image über seinen
   Digest, bevor es einen Tag oder eine Signatur bekommt. Eine Lücke der Stufe
-  HIGH oder CRITICAL, für die es einen Fix gibt, hält den Lauf an, in beiden
-  Images. Die Lockdateien prüft Trivy zusätzlich bei jedem PR und einmal die
+  HIGH oder CRITICAL, für die es einen Fix gibt, hält den Lauf an, in allen
+  drei Images. Die Lockdateien prüft Trivy zusätzlich bei jedem PR und einmal die
   Woche, damit neue Lücken auch zwischen zwei Releases auffallen.
 - **Abwarten:** Dependabot schlägt neue Versionen erst nach sieben Tagen vor;
   kaputte oder kompromittierte Releases fallen meist vorher auf.

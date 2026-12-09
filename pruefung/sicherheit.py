@@ -19,6 +19,7 @@ from __future__ import annotations
 import argparse
 import http.client
 import io
+import os
 import re
 import shutil
 import struct
@@ -83,6 +84,9 @@ def main() -> int:
     ap.add_argument("--ohne-modelle", action="store_true",
                     help="nur die Oberflaeche pruefen (CI ohne GPU): Uploads, die "
                          "Diarisierung und ASR brauchen, entfallen")
+    ap.add_argument("--api-schluessel", default=os.environ.get("API_SCHLUESSEL", ""),
+                    help="Schluessel der Maschinen-Schnittstelle /v1; ohne ihn wird nur "
+                         "geprueft, dass es sie nicht gibt")
     a = ap.parse_args()
     url = a.url.rstrip("/")
 
@@ -139,6 +143,8 @@ def main() -> int:
                       data={"kennung": fremd, "start": 0, "ende": 1, "sprache": "../x"})
     pruefe("unbekannte Sprache abgewiesen (422)", r.status_code == 422, f"HTTP {r.status_code}")
 
+    maschinen_schnittstelle(url, a.api_schluessel)
+
     if a.ohne_modelle:
         print("\n(ohne Modelle: praeparierte Dateien, Kennung und Pfad-Traversal entfallen)")
     else:
@@ -146,6 +152,38 @@ def main() -> int:
     browser_und_container(a.container)
     print(f"\n{len(fehler)} Fehler" + (": " + ", ".join(fehler) if fehler else ""))
     return len(fehler)
+
+
+API = "/v1/audio/transcriptions"
+
+
+def maschinen_schnittstelle(url: str, schluessel: str) -> None:
+    print("Maschinen-Schnittstelle /v1")
+    gross = {"Content-Length": str(10**12), "Content-Type": "multipart/form-data; boundary=x"}
+    if not schluessel:
+        pruefe("ohne konfigurierten Schluessel gibt es /v1 nicht (404)",
+               roh_anfrage(url, gross, API) == 404)
+        return
+    pruefe("ohne Schluessel abgewiesen, bevor der Koerper gelesen wird (401)",
+           roh_anfrage(url, gross, API) == 401)
+    pruefe("falscher Schluessel abgewiesen (401)",
+           roh_anfrage(url, {**gross, "Authorization": "Bearer " + "x" * 64}, API) == 401)
+    mit = {"Authorization": f"Bearer {schluessel}"}
+    pruefe("zu grosse Datei vor dem Lesen abgewiesen (413)",
+           roh_anfrage(url, {**gross, **mit}, API) == 413)
+    r = requests.post(url + API, headers=mit, data={"model": "x"}, timeout=30)
+    pruefe("fehlende Datei: 400 in der Form von OpenAI",
+           r.status_code == 400 and "message" in r.json().get("error", {}), f"HTTP {r.status_code} {r.text[:80]}")
+    pruefe("Antworten unter /v1 nicht cachebar", r.headers.get("cache-control") == "no-store",
+           r.headers.get("cache-control", "fehlt"))
+    r = requests.post(url + API, headers=mit, files={"file": ("a.wav", kleine_wav())},
+                      data={"response_format": "xml"}, timeout=30)
+    pruefe("unbekanntes Antwortformat abgewiesen (400)", r.status_code == 400, f"HTTP {r.status_code}")
+    r = requests.post(url + API, headers=mit, files={"file": ("a.wav", kleine_wav())},
+                      data={"language": "../x"}, timeout=30)
+    pruefe("unbekannte Sprache abgewiesen (400)", r.status_code == 400, f"HTTP {r.status_code}")
+    pruefe("keine weiteren Pfade unter /v1 (404)",
+           requests.get(url + "/v1/models", headers=mit, timeout=10).status_code == 404)
 
 
 def mit_modellen(url: str, container: list[str]) -> None:

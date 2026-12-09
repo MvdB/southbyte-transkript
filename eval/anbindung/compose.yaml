@@ -1,0 +1,44 @@
+# Teststapel: Open WebUI mit southbyte-transkript als Transkriptionsdienst.
+# Zugleich das Beispiel aus docs/anbindung.md, so wie es geprueft ist.
+#
+# Setzt den laufenden Hauptstapel mit API_SCHLUESSEL voraus (Repo-Wurzel:
+# docker compose up -d). Dann hier:
+#
+#   API_SCHLUESSEL=<derselbe> WEBUI_SECRET_KEY=$(openssl rand -hex 32) docker compose up -d
+#   python3 durchstich.py --audio <aufnahme mit mehreren sprechern> --diktat <kurze mit einem>
+#
+# Open WebUI danach unter http://127.0.0.1:8050. Der erste angelegte Nutzer
+# ist Administrator.
+name: transkript-anbindung
+
+services:
+  openwebui:
+    image: ghcr.io/open-webui/open-webui:${OPENWEBUI_VERSION:-v0.13.5}
+    ports: ["127.0.0.1:8050:8080"]
+    volumes: [openwebui:/app/backend/data]
+    environment:
+      WEBUI_SECRET_KEY: ${WEBUI_SECRET_KEY:?}
+      # Angehaengte Audiodateien und Diktat gehen an southbyte-transkript.
+      AUDIO_STT_ENGINE: openai
+      AUDIO_STT_OPENAI_API_BASE_URL: ${TRANSKRIPT_V1:-http://transkript-web:8030/v1}
+      AUDIO_STT_OPENAI_API_KEY: ${API_SCHLUESSEL:?}
+      AUDIO_STT_MODEL: southbyte-transkript
+      # Ohne das wandelt Open WebUI WAV verlustbehaftet in MP3, presst grosse
+      # Dateien auf 32 kbit/s und zerlegt lange Aufnahmen in Stuecke, die es
+      # gleichzeitig schickt — jedes mit eigenen Sprechernummern.
+      BYPASS_PYDUB_PREPROCESSING: "true"
+      # Sonst bekommt das Modell von Transkripten ueber 50 000 Zeichen (etwa
+      # ab einer Stunde Besprechung) nur Auszuege.
+      RAG_FULL_CONTEXT: "true"
+      # Name, E-Mail und Rolle des Nutzers braucht der Dienst nicht.
+      ENABLE_FORWARD_USER_INFO_HEADERS: "false"
+    networks: [default, anbindung]
+
+volumes:
+  openwebui:
+
+networks:
+  default:
+  anbindung:
+    external: true
+    name: ${ANBINDUNG_NETZ:-southbyte-transkript-anbindung}
