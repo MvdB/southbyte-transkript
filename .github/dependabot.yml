@@ -14,7 +14,7 @@ updates:
     groups:
       actions: {patterns: ["*"]}
   - package-ecosystem: docker
-    directory: /web
+    directories: ["/web", "/mcp"]
     schedule: {interval: weekly}
     cooldown: {default-days: 7}
   # Das Kombi-Image steht auf Python 3.13, bis ein Umstieg mit neuem Lock und
@@ -32,6 +32,6 @@ updates:
   # requirements.in nennt die direkten Pakete, requirements.txt (pip-compile)
   # alle mit Pruefsumme; Dependabot erneuert beide.
   - package-ecosystem: pip
-    directories: ["/web"]
+    directories: ["/web", "/mcp"]
     schedule: {interval: weekly}
     cooldown: {default-days: 7}

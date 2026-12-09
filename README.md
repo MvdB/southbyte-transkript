@@ -16,6 +16,10 @@ unter Kubernetes auf einem GPU-Häppchen (MIG).
    kann.
 4. Sprecher benennen und das Protokoll herunterladen als TXT, Markdown, SRT
    oder JSON.
+5. **Oder an ein Sprachmodell geben,** das daraus Protokoll oder
+   Zusammenfassung schreibt: Open WebUI schickt angehängte Aufnahmen und
+   Diktate selbst hin, Claude Code und andere MCP-Clients bekommen zwei
+   Werkzeuge ([Anbinden](docs/anbindung.md)).
 
 Die Sprache erkennt Rumble je Beitrag selbst, auch wenn eine Besprechung
 zwischen Deutsch und Englisch wechselt. Kurze Beiträge unter 2 s übernehmen
@@ -78,6 +82,8 @@ Prüfsumme.
 - **Kubernetes:** [`k8s/`](k8s/README.md), mit Signaturprüfung und
   GPU-Bedarf; dort lädt der Container die Modelle beim ersten Start selbst in
   seinen Speicher, ein Hugging-Face-Token ist optional.
+- **Open WebUI, Claude Code:** `API_SCHLUESSEL` schaltet die Schnittstelle
+  `/v1/audio/transcriptions` ein; Einrichtung in [docs/anbindung.md](docs/anbindung.md).
 - **Eigenes Erscheinungsbild** (Name, Farben, Logo): [`themen/`](themen/README.md).
 
 Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
@@ -86,7 +92,7 @@ Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
 | Umgebungswert | Vorgabe | Wirkung |
 |---|---|---|
 | `WEB_BIND`, `WEB_PORT` | `127.0.0.1`, `8030` | wo die Oberfläche erreichbar ist |
-| `VERSION` | `0.2.0` | welche Version der Images compose zieht |
+| `VERSION` | `0.3.0` | welche Version der Images compose zieht |
 | `HF_MODELS_DIR` | `$HOME/hf_models` | Modellspeicher |
 | `MODELL_SHA256` | die der getesteten Datei | Prüfsumme der Diarisierungs-`.nemo`; leer schaltet die Prüfung ab |
 | `MODELLE_GID` | `10001` | Gruppe, die den Modellspeicher lesen darf |
@@ -100,6 +106,8 @@ Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
 | `AUTO_MIN_S` | `2.0` | ab dieser Länge erkennt Rumble die Sprache eines Beitrags selbst |
 | `SPRACHE_VORGABE` | `de` | Sprache, bevor irgendetwas erkannt ist |
 | `SPRACHEN_ERLAUBT` | leer (alle) | z. B. `de,en`; jede andere erkannte Sprache gilt als Fehlgriff (im Kubernetes-Beispiel gesetzt) |
+| `API_SCHLUESSEL` | leer (aus) | schaltet `/v1/audio/transcriptions` für Open WebUI und den MCP-Server ein; mindestens 32 Zeichen |
+| `GLEICHZEITIG_API` | `2` | Anfragen über `/v1` zugleich; darüber 503 |
 
 ## Worauf man achten muss
 
@@ -112,6 +120,9 @@ Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
   speichert er nicht, Namen und das fertige Protokoll entstehen im Browser.
   Eine Fußzeile mit Datenschutzhinweis sollte deshalb nicht sagen, die
   Verarbeitung laufe „auf diesem Rechner" — sie läuft auf dem Server.
+- **Über Open WebUI oder Claude Code** landet das Transkript im Kontext des
+  Sprachmodells, bei einem Cloud-Modell also außerhalb des Rechners; Open
+  WebUI behält angehängte Aufnahmen, bis man sie dort löscht.
 - **Der erste Aufruf lädt die Modelle** (rund 9 s), danach geht es sofort.
 - **Last:** Die Modelle rechnen eine Aufnahme nach der anderen. Sind alle
   Plätze belegt, gibt es 503: Beim Hochladen heißt das „gleich noch einmal",
@@ -127,8 +138,9 @@ melden, siehe [SECURITY.md](SECURITY.md). Die Modelle stecken nicht in den
 Images und haben eigene Lizenzen. Die Images enthalten Fremdsoftware unter
 deren Lizenzen, u. a. PyTorch (BSD-3-Clause), NeMo und transformers
 (Apache-2.0), ffmpeg aus Debian (GPL/LGPL, Quellen bei Debian) und die
-CUDA-Bibliotheken als `nvidia-*`-Pakete von PyPI (NVIDIA-Lizenz); die
-vollständige Liste steht in der SBOM jedes Images.
+CUDA-Bibliotheken als `nvidia-*`-Pakete von PyPI (NVIDIA-Lizenz), im
+MCP-Image das MCP-SDK (MIT); die vollständige Liste steht in der SBOM jedes
+Images. Open WebUI gehört nicht dazu und hat eine eigene Lizenz.
 
 | Modell | Lizenz |
 |---|---|
@@ -137,15 +149,17 @@ vollständige Liste steht in der SBOM jedes Images.
 
 Zum Weiterentwickeln:
 
-- **Images:** Ein Versions-Tag `v*` baut beide für amd64 und arm64, scannt sie
-  und signiert sie ([`images.yml`](.github/workflows/images.yml)).
+- **Images:** Ein Versions-Tag `v*` baut alle drei (kombi, web, mcp) für
+  amd64 und arm64, scannt sie und signiert sie
+  ([`images.yml`](.github/workflows/images.yml)).
 - **Abhängigkeiten:** Jedes Python-Paket steht mit Prüfsumme in einer
-  Lockdatei. `web/requirements.txt` erneuert Dependabot;
+  Lockdatei. `web/requirements.txt` und `mcp/requirements.txt` erneuert Dependabot;
   `kombi/requirements.txt` gilt für amd64 und arm64 zugleich und wird von Hand
   mit uv erzeugt, der Befehl steht in `kombi/requirements.in`.
 - **Prüfen:** [`pruefung/sicherheit.py`](pruefung/sicherheit.py) gegen die
   laufende Oberfläche, bei jedem PR ohne GPU (`--ohne-modelle`), lokal mit
-  Modellen. Die CI fährt dazu `ruff check .`, `shellcheck` auf die
+  Modellen; [`pruefung/mcp_pruefung.py`](pruefung/mcp_pruefung.py) im
+  MCP-Image. Die CI fährt dazu `ruff check .`, `shellcheck` auf die
   Startskripte, `zizmor` auf die Workflows und `kubectl kustomize k8s`. Nach
   Änderungen am Code die Messungen aus [`eval/`](eval/README.md) wiederholen;
   dieselben Zahlen heißen: nichts kaputt gemacht.

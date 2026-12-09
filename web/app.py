@@ -28,6 +28,11 @@ POST-Anfrage hat eine Groessengrenze, die vor dem Lesen greift; Diarisierung
 und Transkript haben eine feste Zahl Plaetze, darueber gibt es sofort 503; ein
 Browser, der auflegt, gibt seinen Platz frei. Die ASR bekommt nur das Fenster
 eines Beitrags, nicht jedes Mal die ganze Aufnahme.
+
+Fuer Maschinen gibt es zusaetzlich POST /v1/audio/transcriptions in der Form
+der OpenAI-Schnittstelle (Open WebUI, der MCP-Server in mcp/): dieselben
+Schritte am Stueck auf dem Server. Diese Tuer gibt es nur mit Schluessel
+(API_SCHLUESSEL); er wird geprueft, bevor ein Byte des Uploads gelesen ist.
 """
 from __future__ import annotations
 
@@ -49,10 +54,13 @@ from pathlib import Path
 import httpx
 import uvicorn
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.exception_handlers import http_exception_handler, request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import HTMLResponse, JSONResponse, PlainTextResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.concurrency import run_in_threadpool
 from starlette.datastructures import MutableHeaders
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 HIER = Path(__file__).resolve().parent
 THEME = os.environ.get("THEME", "southbyte")
@@ -125,6 +133,29 @@ KOERPER_PAUSE_S = float(os.environ.get("KOERPER_PAUSE_S", "60"))
 # FENSTER_MAX_S, geschnitten an der leisesten Stelle davor.
 FENSTER_MAX_S = max(60.0, float(os.environ.get("FENSTER_MAX_S", "600")))
 FENSTER_RAND_S = 1.0
+
+# Maschinen-Schnittstelle in der Form von OpenAI. Ohne Schluessel gibt es sie
+# nicht (404): eine neue Tuer soll niemand unbemerkt offen betreiben. Eigener
+# Schluessel statt der Anmeldung der Oberflaeche, damit sie erreichbar bleibt,
+# wenn die Oberflaeche hinter einem Anmeldeproxy steht.
+API_PFAD = "/v1/audio/transcriptions"
+API_FORMATE = {"json", "text", "verbose_json", "srt", "vtt"}
+# Ganze Anfragen ueber diese Tuer zugleich, Upload eingeschlossen. Im Lauf
+# teilen sie sich die Plaetze fuer Diarisierung und Text mit der Oberflaeche.
+GLEICHZEITIG_API = int(os.environ.get("GLEICHZEITIG_API", "2"))
+
+
+def api_schluessel() -> bytes | None:
+    wert = os.environ.get("API_SCHLUESSEL", "").strip()
+    if not wert:
+        return None
+    if len(wert) < 32 or not re.fullmatch(r"[\x21-\x7e]+", wert):
+        raise SystemExit("API_SCHLUESSEL: mindestens 32 Zeichen, nur sichtbare ASCII-Zeichen "
+                         "(etwa: openssl rand -hex 32)")
+    return wert.encode()
+
+
+API_SCHLUESSEL = api_schluessel()
 
 def zusammenfuegen(segmente: list[dict]) -> list[dict]:
     """Aufeinanderfolgende Beitraege desselben Sprechers zu einem machen.
@@ -205,6 +236,24 @@ KOPFZEILEN = {
 }
 
 
+def ist_api(pfad: str) -> bool:
+    return pfad.startswith("/v1/")
+
+
+def fehlerantwort(pfad: str, code: int, text: str, kopf: dict | None = None) -> JSONResponse:
+    """Fehler wie gewohnt als {"detail": ...}; unter /v1 in der Form von OpenAI,
+    deren Meldung Clients wie Open WebUI dem Nutzer zeigen."""
+    if ist_api(pfad):
+        art = "invalid_request_error" if code < 500 else "server_error"
+        return JSONResponse({"error": {"message": text, "type": art, "code": code}},
+                            status_code=code, headers=kopf)
+    return JSONResponse({"detail": text}, status_code=code, headers=kopf)
+
+
+def koerper_grenze(pfad: str) -> int:
+    return MAX_MB * 1024 * 1024 + 64 * 1024 if pfad in ("/api/diarisieren", API_PFAD) else KLEIN
+
+
 def koerper_abweisen(scope: dict) -> tuple[int, str] | None:
     """Groesse eines POST pruefen, BEVOR er gelesen wird.
 
@@ -212,22 +261,46 @@ def koerper_abweisen(scope: dict) -> tuple[int, str] | None:
     Dateiteile ohne eigene Grenze in /tmp ab — an jedem Endpunkt, der Form()
     nimmt. Deshalb gilt die Grenze fuer jeden POST, nicht nur fuer den Upload.
     Mehr als Content-Length liest uvicorn nie; ohne die Angabe (chunked) ist die
-    Groesse vorab unbekannt, das wird abgewiesen.
+    Groesse vorab unbekannt, das wird abgewiesen — ausser unter /v1: Open WebUI
+    streamt die Datei ohne Laengenangabe, dort zaehlt Schutz beim Lesen mit und
+    bricht an derselben Grenze ab.
     """
     kopf = dict(scope["headers"])
     laenge = kopf.get(b"content-length")
+    pfad = scope["path"]
+    if laenge is None and pfad == API_PFAD:
+        return None
     if laenge is None or b"transfer-encoding" in kopf:
         return 411, "Content-Length fehlt"
-    upload = scope["path"] == "/api/diarisieren"
-    grenze = MAX_MB * 1024 * 1024 + 64 * 1024 if upload else KLEIN
-    if not laenge.isdigit() or int(laenge) > grenze:
+    upload = koerper_grenze(pfad) > KLEIN
+    if not laenge.isdigit() or int(laenge) > koerper_grenze(pfad):
         return 413, f"Datei groesser als {MAX_MB} MB" if upload else "Anfrage zu gross"
     return None
 
 
+def api_abweisen(scope: dict) -> tuple[int, str] | None:
+    """Unter /v1 zuerst der Schluessel, vor allem anderen. Ohne konfigurierten
+    Schluessel gibt es die Tuer nicht."""
+    if API_SCHLUESSEL is None:
+        return 404, "Not Found"
+    art, _, wert = dict(scope["headers"]).get(b"authorization", b"").partition(b" ")
+    if art.lower() != b"bearer" or not secrets.compare_digest(wert.strip(), API_SCHLUESSEL):
+        return 401, "Schluessel fehlt oder ist falsch"
+    return None
+
+
+# Plaetze fuer die Arbeit. Die Oberflaeche belegt sie je Anfrage; die
+# Maschinen-Schnittstelle belegt fuer die ganze Anfrage einen eigenen und
+# wartet im Lauf auf die Plaetze fuer Diarisierung und Text.
+PLAETZE = {"diarisieren": asyncio.Semaphore(GLEICHZEITIG),
+           "text": asyncio.Semaphore(GLEICHZEITIG_TEXT),
+           "api": asyncio.Semaphore(GLEICHZEITIG_API)}
+PLATZ_JE_PFAD = {"/api/diarisieren": "diarisieren", "/api/transkript": "text", API_PFAD: "api"}
+
+
 class Schutz:
-    """Vor jeder Anfrage Groesse und freie Plaetze pruefen, an jede Antwort die
-    Sicherheitskopfzeilen haengen.
+    """Vor jeder Anfrage Schluessel (/v1), Groesse und freie Plaetze pruefen,
+    an jede Antwort die Sicherheitskopfzeilen haengen.
 
     Reines ASGI statt @app.middleware: so laesst sich abweisen, bevor ein Byte
     des Koerpers gelesen ist, und der Endpunkt merkt weiterhin, wenn der Browser
@@ -236,8 +309,6 @@ class Schutz:
 
     def __init__(self, app) -> None:
         self.app = app
-        self.plaetze = {"/api/diarisieren": asyncio.Semaphore(GLEICHZEITIG),
-                        "/api/transkript": asyncio.Semaphore(GLEICHZEITIG_TEXT)}
 
     async def __call__(self, scope, receive, send) -> None:
         if scope["type"] != "http":
@@ -250,7 +321,7 @@ class Schutz:
                 kopf = MutableHeaders(scope=nachricht)
                 for k, v in KOPFZEILEN.items():
                     kopf.setdefault(k, v)
-                if pfad.startswith("/api/") or pfad == "/health":
+                if pfad.startswith("/api/") or ist_api(pfad) or pfad == "/health":
                     kopf["Cache-Control"] = "no-store"
                 else:
                     # Seite, Skripte, Thema: jedes Mal kurz nachfragen (ETag,
@@ -259,27 +330,36 @@ class Schutz:
                     kopf.setdefault("Cache-Control", "no-cache")
             await send(nachricht)
 
-        if scope["method"] != "POST":
+        abweisung = api_abweisen(scope) if ist_api(pfad) else None
+        if abweisung is None and scope["method"] != "POST":
             await self.app(scope, receive, senden)
             return
-        platz = self.plaetze.get(pfad)
-        abweisung = koerper_abweisen(scope)
+        platz = PLAETZE.get(PLATZ_JE_PFAD.get(pfad, ""))
+        if abweisung is None:
+            abweisung = koerper_abweisen(scope)
         if abweisung is None and platz is not None and platz.locked():
             abweisung = 503, "Gerade ausgelastet — bitte gleich noch einmal."
         if abweisung:
-            antwort = JSONResponse({"detail": abweisung[1]}, status_code=abweisung[0])
+            kopf = {"WWW-Authenticate": "Bearer"} if abweisung[0] == 401 else None
+            antwort = fehlerantwort(pfad, abweisung[0], abweisung[1], kopf)
             await antwort(scope, receive, senden)
             return
 
         komplett = False
+        gelesen = 0
+        grenze = koerper_grenze(pfad)
 
         async def lesen():
             # Waehrend des Uploads: kein Paket binnen KOERPER_PAUSE_S, Abbruch.
             # FastAPI meldet das als 400; der Platz ist danach wieder frei.
-            nonlocal komplett
+            # Mitgezaehlt wird immer, noetig ist es nur ohne Content-Length.
+            nonlocal komplett, gelesen
             if komplett:
                 return await receive()
             nachricht = await asyncio.wait_for(receive(), KOERPER_PAUSE_S)
+            gelesen += len(nachricht.get("body", b""))
+            if gelesen > grenze:
+                raise HTTPException(413, f"Datei groesser als {MAX_MB} MB")
             if nachricht["type"] != "http.request" or not nachricht.get("more_body"):
                 komplett = True
             return nachricht
@@ -292,6 +372,21 @@ class Schutz:
 
 
 app.add_middleware(Schutz)
+
+
+@app.exception_handler(StarletteHTTPException)
+async def http_fehler(anfrage: Request, e: StarletteHTTPException):
+    if ist_api(anfrage.url.path):
+        return fehlerantwort(anfrage.url.path, e.status_code, str(e.detail), e.headers)
+    return await http_exception_handler(anfrage, e)
+
+
+@app.exception_handler(RequestValidationError)
+async def eingabe_fehler(anfrage: Request, e: RequestValidationError):
+    if ist_api(anfrage.url.path):
+        felder = ", ".join(sorted({str(f["loc"][-1]) for f in e.errors()}))
+        return fehlerantwort(anfrage.url.path, 400, f"Eingabe fehlt oder ist falsch: {felder}")
+    return await request_validation_exception_handler(anfrage, e)
 
 
 async def solange_verbunden(anfrage: Request, arbeit):
@@ -661,6 +756,98 @@ async def api_aufnahme_loeschen(kennung: str = Form(...)) -> dict:
     Aufnahme nicht bis zum Ablauf der Aufbewahrung herum. POST mit der Kennung
     im Koerper, nicht DELETE mit ihr im Pfad: Pfade landen in Zugriffsprotokollen."""
     return {"geloescht": loeschen(pruefe_kennung(kennung))}
+
+
+# --- Maschinen-Schnittstelle ---
+
+def einzeilig(text: str | None) -> str:
+    return " ".join((text or "").split())
+
+
+async def gesamt_arbeit(kennung: str, datei: UploadFile, sprache: str) -> dict:
+    """Die ganze Aufnahme am Stueck: dieselben Schritte wie die Oberflaeche —
+    erst die Zeitachse, dann Beitrag fuer Beitrag der Text —, nur ohne Browser
+    dazwischen. Danach ist die Aufnahme weg, auch bei Fehler oder Abbruch."""
+    try:
+        async with PLAETZE["diarisieren"]:
+            ergebnis = await diarisieren_arbeit(kennung, datei)
+        for s in ergebnis["segmente"]:
+            if not s.get("text"):
+                async with PLAETZE["text"]:
+                    t = await transkript_arbeit(kennung, s["start"], s["ende"], sprache)
+                s["text"], s["sprache"] = t.get("text"), t.get("sprache")
+            s["text"] = einzeilig(s.get("text"))
+        return ergebnis
+    finally:
+        loeschen(kennung)
+
+
+def zeitmarke(s: float, mit_stunden: bool) -> str:
+    h, m, sek = int(s // 3600), int(s % 3600 // 60), int(s % 60)
+    return f"{h}:{m:02d}:{sek:02d}" if mit_stunden else f"{m + 60 * h:02d}:{sek:02d}"
+
+
+def untertitelzeit(s: float, trenner: str) -> str:
+    ms = round(s * 1000)
+    return (f"{ms // 3_600_000:02d}:{ms // 60_000 % 60:02d}:{ms // 1000 % 60:02d}"
+            f"{trenner}{ms % 1000:03d}")
+
+
+def api_antwort(ergebnis: dict, form: str):
+    """Text je Beitrag mit Zeit und Sprecher, so benannt wie in der Oberflaeche.
+    Mit nur einem Sprecher reiner Text: so bleibt ein Diktat ein Diktat."""
+    segmente = ergebnis["segmente"]
+    sprecher = sorted({s["sprecher"] for s in segmente})
+    if len(sprecher) <= 1:
+        text = " ".join(s["text"] for s in segmente if s["text"])
+    else:
+        lang = (ergebnis.get("dauer_s") or 0) >= 3600
+        text = "\n".join(f"[{zeitmarke(s['start'], lang)}] {s['sprecher']}: {s['text']}".rstrip()
+                         for s in segmente)
+    if form == "json":
+        return {"text": text}
+    if form == "text":
+        return PlainTextResponse(text)
+    if form == "verbose_json":
+        sprachen = [s["sprache"] for s in segmente if s.get("sprache")]
+        return {"task": "transcribe",
+                "language": max(set(sprachen), key=sprachen.count) if sprachen else None,
+                "duration": ergebnis.get("dauer_s"), "text": text, "speakers": sprecher,
+                "segments": [{"id": i, "start": s["start"], "end": s["ende"],
+                              "speaker": s["sprecher"], "text": s["text"]}
+                             for i, s in enumerate(segmente)]}
+    trenner = "," if form == "srt" else "."
+    bloecke = [f"{untertitelzeit(s['start'], trenner)} --> {untertitelzeit(s['ende'], trenner)}\n"
+               f"{s['sprecher']}: {s['text']}" for s in segmente]
+    if form == "srt":
+        return PlainTextResponse("\n\n".join(f"{i}\n{b}" for i, b in enumerate(bloecke, 1)) + "\n")
+    return PlainTextResponse("WEBVTT\n\n" + "\n\n".join(bloecke) + "\n", media_type="text/vtt")
+
+
+@app.post(API_PFAD)
+async def api_transkription(anfrage: Request, file: UploadFile = File(...),
+                            model: str = Form(""), language: str = Form(""),
+                            response_format: str = Form("json")):
+    """Wie POST /v1/audio/transcriptions bei OpenAI. `model` wird angenommen und
+    nicht gebraucht, es gibt nur ein Modell; ohne `language` gilt dieselbe
+    Vorgabe wie in der Oberflaeche, "auto" erkennt je Beitrag."""
+    del model
+    groesse = file.size or 0
+    if groesse > MAX_MB * 1024 * 1024:
+        raise HTTPException(413, f"Datei groesser als {MAX_MB} MB")
+    if not groesse:
+        raise HTTPException(400, "leere Datei")
+    sprache = kuerzel(language) or SPRACHE_VORGABE
+    if not SPRACHE.fullmatch(sprache):
+        raise HTTPException(400, "unbekannte Sprache")
+    form = (response_format or "json").strip().lower()
+    if form not in API_FORMATE:
+        raise HTTPException(400, "response_format: " + ", ".join(sorted(API_FORMATE)))
+    ABLAGE.mkdir(parents=True, exist_ok=True)
+    kennung = secrets.token_urlsafe(32)
+    with platz_vormerken(groesse / 1024 / 1024):
+        ergebnis = await solange_verbunden(anfrage, gesamt_arbeit(kennung, file, sprache))
+    return api_antwort(ergebnis, form)
 
 
 app.mount("/statisch", StaticFiles(directory=HIER / "statisch"), name="statisch")

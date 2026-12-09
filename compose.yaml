@@ -25,6 +25,9 @@
 #                    fuer alle lesbar ist: MODELLE_GID=$(stat -c %g ~/hf_models)
 #   THEME            southbyte (Vorgabe) oder ein eigenes Thema aus THEMEN_PFAD
 #   THEMEN_PFAD      Ordner mit eigenen Themen, Vorgabe ./themen (siehe dort)
+#   API_SCHLUESSEL   schaltet /v1/audio/transcriptions ein, die Schnittstelle
+#                    fuer Open WebUI und den MCP-Server (docs/anbindung.md);
+#                    mindestens 32 Zeichen, etwa: openssl rand -hex 32
 #
 # Alle weiteren Werte mit Vorgaben stehen in der Tabelle im README.
 
@@ -38,7 +41,7 @@ x-dauer: &dauer
 services:
   web:
     build: ./web
-    image: ghcr.io/mvdb/southbyte-transkript-web:${VERSION:-0.2.0}
+    image: ghcr.io/mvdb/southbyte-transkript-web:${VERSION:-0.3.0}
     container_name: transkript-web
     restart: unless-stopped
     ports:
@@ -72,6 +75,14 @@ services:
       AUTO_MIN_S: ${AUTO_MIN_S:-2.0}
       SPRACHE_VORGABE: ${SPRACHE_VORGABE:-de}
       SPRACHEN_ERLAUBT: ${SPRACHEN_ERLAUBT:-}
+      API_SCHLUESSEL: ${API_SCHLUESSEL:-}
+      GLEICHZEITIG_API: ${GLEICHZEITIG_API:-2}
+    networks:
+      - default
+      # Hier tritt ein Chat-Client wie Open WebUI bei (docs/anbindung.md). Nur
+      # die Oberflaeche haengt darin, nicht der Modellcontainer: dessen Dienste
+      # haben keine Anmeldung.
+      - anbindung
     healthcheck:
       test: ["CMD", "python3", "-c", "import httpx,sys; sys.exit(0 if httpx.get('http://127.0.0.1:8030/api/thema').status_code==200 else 1)"]
       interval: 30s
@@ -80,7 +91,7 @@ services:
 
   kombi:
     build: ./kombi
-    image: ghcr.io/mvdb/southbyte-transkript-kombi:${VERSION:-0.2.0}
+    image: ghcr.io/mvdb/southbyte-transkript-kombi:${VERSION:-0.3.0}
     container_name: transkript-kombi
     restart: unless-stopped
     gpus: all
@@ -109,3 +120,9 @@ services:
 
 volumes:
   aufnahmen:
+
+networks:
+  default:
+  anbindung:
+    name: southbyte-transkript-anbindung
+    internal: true

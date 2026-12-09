@@ -1,7 +1,8 @@
-# Baut die beiden Images fuer amd64 UND arm64, legt sie als Manifest-Liste in
+# Baut die drei Images fuer amd64 UND arm64, legt sie als Manifest-Liste in
 # die GitHub Container Registry und signiert sie mit Cosign:
 #   ghcr.io/<eigner>/southbyte-transkript-kombi   Diarisierung + Rumble, GPU
 #   ghcr.io/<eigner>/southbyte-transkript-web     Oberflaeche, ohne GPU
+#   ghcr.io/<eigner>/southbyte-transkript-mcp     MCP-Server (stdio), ohne GPU
 # 'docker pull' zieht danach auf jeder Maschine die passende Architektur.
 # Laeuft bei jedem Versions-Tag (v1.2.3, Vorabversion v1.2.3-rc1); von Hand
 # nur, wenn er auf einem solchen Tag gestartet wird ("Use workflow from").
@@ -37,11 +38,9 @@
 #
 # ── Schwachstellen ───────────────────────────────────────────────────────
 # Trivy scannt jedes Architektur-Image ueber seinen Digest, BEVOR etwas einen
-# Tag oder eine Signatur bekommt (HIGH/CRITICAL mit verfuegbarem Fix). Das
-# Web-Image haelt bei CRITICAL an, es gehoert ganz uns: dann wird nichts
-# getaggt und nichts signiert, die ungetaggten Digests bleiben liegen. Das
-# Kombi-Image berichtet nur: Befunde aus torch und CUDA beheben wir nicht
-# selbst, bewertet wird von Hand.
+# Tag oder eine Signatur bekommt. Eine Luecke der Stufe HIGH oder CRITICAL
+# mit verfuegbarem Fix haelt den Lauf an, in jedem Image: dann wird nichts
+# getaggt und nichts signiert, die ungetaggten Digests bleiben liegen.
 name: Images
 
 on:
@@ -92,6 +91,7 @@ jobs:
         komponente:
           - {name: kombi, kontext: kombi, datei: kombi/Dockerfile}
           - {name: web, kontext: web, datei: web/Dockerfile}
+          - {name: mcp, kontext: mcp, datei: mcp/Dockerfile}
     runs-on: ${{ matrix.plattform.runner }}
     # arm64 hat in privaten Repositories nur 2 vCPU.
     timeout-minutes: 150
@@ -176,7 +176,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        komponente: [kombi, web]
+        komponente: [kombi, web, mcp]
         plattform: [amd64, arm64]
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -254,7 +254,7 @@ jobs:
       id-token: write   # nur fuer die schluessellose Cosign-Signatur
     strategy:
       matrix:
-        komponente: [kombi, web]
+        komponente: [kombi, web, mcp]
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:

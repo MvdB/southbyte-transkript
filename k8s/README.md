@@ -42,16 +42,31 @@ einem Knoten) heißt die Ressource nach dem Profil, `nvidia.com/mig-<profil>`;
 umstellen über den Patch in `kustomization.yaml`. Ohne MIG teilt sich der
 Container die GPU mit allem anderen darauf, ohne Speichertrennung.
 
+## Open WebUI anbinden
+
+Die Schnittstelle für Open WebUI und den MCP-Server gibt es nur mit Schlüssel:
+
+```bash
+kubectl -n transkript create secret generic transkript-api --from-literal=schluessel="$(openssl rand -hex 32)"
+kubectl -n transkript rollout restart deployment transkript
+```
+
+Open WebUI im Cluster spricht dann `http://transkript.transkript.svc/v1` mit
+demselben Schlüssel an; die Einstellungen stehen in
+[docs/anbindung.md](../docs/anbindung.md). Steht vor der Oberfläche eine
+Anmeldung (oauth2-proxy), braucht `/v1` dort eine Ausnahme: der Pfad prüft
+seinen Schlüssel selbst.
+
 ## Images
 
 Der Workflow [`.github/workflows/images.yml`](../.github/workflows/images.yml)
-baut bei jedem Versions-Tag `v*` beide Images für **`linux/amd64` und
+baut bei jedem Versions-Tag `v*` alle drei Images für **`linux/amd64` und
 `linux/arm64`** und legt sie als Manifest-Liste nach
-`ghcr.io/mvdb/southbyte-transkript-{kombi,web}:<version>`. Vor Tag und
-Signatur scannt Trivy jedes Architektur-Image über seinen Digest (HIGH und
-CRITICAL mit verfügbarem Fix); eine CRITICAL-Lücke im Web-Image hält den Lauf
-an. Vorabversionen (`v0.1.0-rc1`) bekommen kein `latest`. Das Kombi-Image ist
-rund 7,5 GB groß.
+`ghcr.io/mvdb/southbyte-transkript-{kombi,web,mcp}:<version>`; `mcp` läuft
+beim Client, nicht im Cluster. Vor Tag und Signatur scannt Trivy jedes
+Architektur-Image über seinen Digest; eine Lücke der Stufe HIGH oder CRITICAL
+mit verfügbarem Fix hält den Lauf an. Vorabversionen (`v0.1.0-rc1`) bekommen
+kein `latest`. Das Kombi-Image ist rund 7,5 GB groß.
 
 ### Signatur prüfen
 

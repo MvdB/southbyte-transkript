@@ -1,5 +1,6 @@
-# Laeuft bei jedem PR und auf main. Ohne GPU: Lint, Manifeste, Workflows und
-# die Sicherheitspruefung der Oberflaeche gegen einen echten Container. Die
+# Laeuft bei jedem PR und auf main. Ohne GPU: Lint, Manifeste, Workflows, die
+# Sicherheitspruefung der Oberflaeche gegen einen echten Container und der
+# MCP-Server gegen einen nachgebauten Dienst. Die
 # Pruefungen mit praeparierten Dateien brauchen Diarisierung und ASR und
 # laufen lokal (python3 pruefung/sicherheit.py, siehe README). Dazu einmal
 # die Woche die Lockdateien gegen neue Luecken, auch ohne Aenderung.
@@ -41,14 +42,26 @@ jobs:
           set -eu
           docker build -q -t transkript-web:pruefung --build-arg VERSION=pruefung \
             --build-arg COMMIT="${GITHUB_SHA}" web
+          # Ein Schluessel nur fuer diesen Lauf: damit ist /v1 offen und wird mitgeprueft.
+          schluessel="$(openssl rand -hex 32)"
           docker run -d --name web-pruefung -p 127.0.0.1:8030:8030 \
             -e DIARISIERUNG_URL=http://127.0.0.1:1 -e ASR_URL=http://127.0.0.1:1 \
-            transkript-web:pruefung
+            -e API_SCHLUESSEL="${schluessel}" transkript-web:pruefung
           for _ in $(seq 30); do curl -fs http://127.0.0.1:8030/api/thema >/dev/null && break; sleep 1; done
           # Die Fusszeile nennt Version und Commit, wie beim Bauen hineingereicht.
           stand=$(curl -fs http://127.0.0.1:8030/api/thema | python3 -c 'import json,sys; print(json.load(sys.stdin)["stand"])')
           [ "${stand}" = "pruefung · ${GITHUB_SHA:0:7}" ] || { echo "::error::Stand ${stand}"; exit 1; }
-          python3 pruefung/sicherheit.py --ohne-modelle --container web-pruefung
+          python3 pruefung/sicherheit.py --ohne-modelle --container web-pruefung --api-schluessel "${schluessel}"
+          # Ohne Schluessel gibt es die Maschinen-Schnittstelle nicht.
+          docker run -d --name web-ohne -p 127.0.0.1:8031:8030 transkript-web:pruefung
+          for _ in $(seq 30); do curl -fs http://127.0.0.1:8031/api/thema >/dev/null && break; sleep 1; done
+          python3 pruefung/sicherheit.py --ohne-modelle --url http://127.0.0.1:8031
+      - name: MCP-Server bauen und pruefen
+        run: |
+          set -eu
+          docker build -q -t transkript-mcp:pruefung --build-arg VERSION=pruefung \
+            --build-arg COMMIT="${GITHUB_SHA}" mcp
+          docker run --rm -v "${PWD}/pruefung:/p:ro" --entrypoint python3 transkript-mcp:pruefung /p/mcp_pruefung.py
 
   abhaengigkeiten:
     runs-on: ubuntu-24.04
