@@ -27,10 +27,14 @@ RUN apt-get update -qq && apt-get upgrade -y -qq \
 # NeMo und antlr4-python3-runtime, beide mit setuptools. Das kommt deshalb
 # zuerst, ebenfalls mit Pruefsumme, und der Bau nutzt es statt ungeprueft eine
 # eigene Bauumgebung aus dem Netz zu holen (--no-build-isolation).
+# wandb kommt mit NeMo und protokolliert Trainingslaeufe; hier laedt es niemand.
+# Seine mitgelieferten Programme gehen gleich wieder hinaus: in wandb-core (Go)
+# fand Trivy vor v0.3.1 sechs Luecken der Stufe HIGH.
 COPY requirements.txt /tmp/requirements.txt
 RUN awk '/^setuptools==/ {p = 1} p && /^ *#/ {exit} p' /tmp/requirements.txt > /tmp/bau.txt \
  && pip install --no-cache-dir --require-hashes --no-deps -r /tmp/bau.txt \
  && pip install --no-cache-dir --require-hashes --no-build-isolation -r /tmp/requirements.txt \
+ && python3 -c "import importlib.util, pathlib, shutil; shutil.rmtree(pathlib.Path(importlib.util.find_spec('wandb').origin).parent / 'bin')" \
  && rm -rf /tmp/bau.txt /tmp/requirements.txt /root/.cache
 # pip danach wieder hinaus, samt dem Rad in ensurepip: zur Laufzeit braucht es
 # niemand, und die Bibliotheken in pips eigenem Buendel (msgpack, urllib3,
