@@ -41,7 +41,7 @@ x-dauer: &dauer
 services:
   web:
     build: ./web
-    image: ghcr.io/mvdb/southbyte-transkript-web:${VERSION:-0.3.0}
+    image: ghcr.io/mvdb/southbyte-transkript-web:${VERSION:-0.3.1}
     container_name: transkript-web
     restart: unless-stopped
     ports:
@@ -91,7 +91,7 @@ services:
 
   kombi:
     build: ./kombi
-    image: ghcr.io/mvdb/southbyte-transkript-kombi:${VERSION:-0.3.0}
+    image: ghcr.io/mvdb/southbyte-transkript-kombi:${VERSION:-0.3.1}
     container_name: transkript-kombi
     restart: unless-stopped
     gpus: all

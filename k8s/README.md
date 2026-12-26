@@ -74,7 +74,7 @@ Schlüssellos: geprüft wird, dass genau dieser Workflow in genau diesem
 Repository das Image gebaut hat.
 
 ```bash
-cosign verify ghcr.io/mvdb/southbyte-transkript-kombi:0.2.0 \
+cosign verify ghcr.io/mvdb/southbyte-transkript-kombi:0.3.1 \
   --certificate-identity-regexp '^https://github\.com/MvdB/southbyte-transkript/\.github/workflows/images\.yml@refs/tags/v' \
   --certificate-oidc-issuer https://token.actions.githubusercontent.com
 ```
@@ -96,10 +96,10 @@ Ohne Neubau, der Digest bleibt gleich. `cosign copy` nimmt die Signaturen mit,
 `skopeo copy --all` nicht:
 
 ```bash
-cosign copy ghcr.io/mvdb/southbyte-transkript-kombi:0.2.0 \
-  <registry>/southbyte/southbyte-transkript-kombi:0.2.0
-cosign copy ghcr.io/mvdb/southbyte-transkript-web:0.2.0 \
-  <registry>/southbyte/southbyte-transkript-web:0.2.0
+cosign copy ghcr.io/mvdb/southbyte-transkript-kombi:0.3.1 \
+  <registry>/southbyte/southbyte-transkript-kombi:0.3.1
+cosign copy ghcr.io/mvdb/southbyte-transkript-web:0.3.1 \
+  <registry>/southbyte/southbyte-transkript-web:0.3.1
 ```
 
 Danach in `kustomization.yaml` unter `images:` den `newName` auf die eigene

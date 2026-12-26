@@ -79,7 +79,7 @@ claude mcp add transkript -e TRANSKRIPT_SCHLUESSEL=<API_SCHLUESSEL> -- \
   -v "$HOME/Aufnahmen:/aufnahmen:ro" -v "$HOME/Protokolle:/protokolle" \
   -e TRANSKRIPT_URL=http://127.0.0.1:8030 -e TRANSKRIPT_SCHLUESSEL \
   -e AUFNAHMEN_WIRT="$HOME/Aufnahmen" -e PROTOKOLLE_WIRT="$HOME/Protokolle" \
-  ghcr.io/mvdb/southbyte-transkript-mcp:0.3.0
+  ghcr.io/mvdb/southbyte-transkript-mcp:0.3.1
 ```
 
 `--network host` braucht es, weil die Oberfläche nur auf `127.0.0.1` hört;
