@@ -92,7 +92,7 @@ Alle Einstellungen gehen über die Umgebung oder eine `.env`-Datei neben
 | Umgebungswert | Vorgabe | Wirkung |
 |---|---|---|
 | `WEB_BIND`, `WEB_PORT` | `127.0.0.1`, `8030` | wo die Oberfläche erreichbar ist |
-| `VERSION` | `0.3.0` | welche Version der Images compose zieht |
+| `VERSION` | `0.3.1` | welche Version der Images compose zieht |
 | `HF_MODELS_DIR` | `$HOME/hf_models` | Modellspeicher |
 | `MODELL_SHA256` | die der getesteten Datei | Prüfsumme der Diarisierungs-`.nemo`; leer schaltet die Prüfung ab |
 | `MODELLE_GID` | `10001` | Gruppe, die den Modellspeicher lesen darf |
